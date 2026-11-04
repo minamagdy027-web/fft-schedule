@@ -10,91 +10,91 @@ export function getStatusStyle(status: string, isDark: boolean = false): string 
   const s = String(status || '').trim().toUpperCase();
 
   if (isDark) {
-    // DARK MODE: ALL SHIFT TEXT IS PURE WHITE (text-white) WITH GLASS BACKDROP & HOVER GLOW
+    // DARK MODE: CRISP TEXT WITH DEEP SATURATED CONTAINERS & BALANCED BORDERS
     if (s === 'OFF' || s === '') {
-      return 'bg-[#1E293B]/80 text-white border border-[#334155]/80 backdrop-blur-xs font-semibold hover:border-[#475569] hover:shadow-[0_0_8px_rgba(71,85,105,0.4)]';
+      return 'bg-[#1E293B] text-slate-200 border border-[#334155] font-bold';
     }
     if (s === '07:00' || s === '7:00') {
-      return 'bg-[#1E3A8A]/80 text-white border border-[#3B82F6]/70 backdrop-blur-xs font-semibold hover:border-[#3B82F6] hover:shadow-[0_0_10px_rgba(59,130,246,0.4)]';
+      return 'bg-[#1E3A8A] text-slate-100 border border-[#3B82F6] font-bold';
     }
     if (s === '08:00' || s === '8:00') {
-      return 'bg-[#065F46]/80 text-white border border-[#10B981]/70 backdrop-blur-xs font-semibold hover:border-[#10B981] hover:shadow-[0_0_10px_rgba(16,185,129,0.4)]';
+      return 'bg-[#064E3B] text-slate-100 border border-[#10B981] font-bold';
     }
     if (s === '10:00') {
-      return 'bg-[#085973]/80 text-white border border-[#0EA5E9]/70 backdrop-blur-xs font-semibold hover:border-[#0EA5E9] hover:shadow-[0_0_10px_rgba(14,165,233,0.4)]';
+      return 'bg-[#0C4A6E] text-slate-100 border border-[#0EA5E9] font-bold';
     }
     if (s === '12:00') {
-      return 'bg-[#3730A3]/80 text-white border border-[#6366F1]/70 backdrop-blur-xs font-semibold hover:border-[#6366F1] hover:shadow-[0_0_10px_rgba(99,102,241,0.4)]';
+      return 'bg-[#312E81] text-slate-100 border border-[#6366F1] font-bold';
     }
     if (s === '15:00') {
-      return 'bg-[#5A450A]/85 text-white border border-[#92700E]/80 backdrop-blur-xs font-semibold hover:border-[#D97706] hover:shadow-[0_0_10px_rgba(217,119,6,0.4)]';
+      return 'bg-[#78350F] text-slate-100 border border-[#F59E0B] font-bold';
     }
     if (s === '23:00') {
-      return 'bg-[#831843]/80 text-white border border-[#EC4899]/70 backdrop-blur-xs font-semibold hover:border-[#EC4899] hover:shadow-[0_0_10px_rgba(236,72,153,0.4)]';
+      return 'bg-[#881337] text-slate-100 border border-[#F43F5E] font-bold';
     }
     if (s === '14:00' || s === '16:00' || s === '17:00') {
-      return 'bg-[#312E81]/80 text-white border border-[#818CF8]/70 backdrop-blur-xs font-semibold hover:border-[#818CF8] hover:shadow-[0_0_10px_rgba(129,140,248,0.4)]';
+      return 'bg-[#312E81] text-slate-100 border border-[#818CF8] font-bold';
     }
     if (s.includes('PH')) {
-      return 'bg-[#701A75]/80 text-white border border-[#D946EF]/70 backdrop-blur-xs font-semibold hover:border-[#D946EF] hover:shadow-[0_0_10px_rgba(217,70,239,0.4)]';
+      return 'bg-[#701A75] text-slate-100 border border-[#E879F9] font-bold';
     }
     if (s.includes('CASUAL')) {
-      return 'bg-[#581C87]/80 text-white border border-[#A855F7]/70 backdrop-blur-xs font-semibold hover:border-[#A855F7] hover:shadow-[0_0_10px_rgba(168,85,247,0.4)]';
+      return 'bg-[#581C87] text-slate-100 border border-[#A855F7] font-bold';
     }
     if (s.includes('SICK')) {
-      return 'bg-[#1E3A8A]/80 text-white border border-[#3B82F6]/70 backdrop-blur-xs font-semibold hover:border-[#3B82F6] hover:shadow-[0_0_10px_rgba(59,130,246,0.4)]';
+      return 'bg-[#1E3A8A] text-slate-100 border border-[#3B82F6] font-bold';
     }
     if (s.includes('ANNUAL')) {
-      return 'bg-[#581C87]/80 text-white border border-[#A855F7]/70 backdrop-blur-xs font-semibold hover:border-[#A855F7] hover:shadow-[0_0_10px_rgba(168,85,247,0.4)]';
+      return 'bg-[#581C87] text-slate-100 border border-[#A855F7] font-bold';
     }
     if (s.includes('UPL')) {
-      return 'bg-[#7F1D1D]/80 text-white border border-[#EF4444]/70 backdrop-blur-xs font-semibold hover:border-[#EF4444] hover:shadow-[0_0_10px_rgba(239,68,68,0.4)]';
+      return 'bg-[#7F1D1D] text-slate-100 border border-[#EF4444] font-bold';
     }
-    return 'bg-[#1E293B]/80 text-white border border-[#334155]/80 backdrop-blur-xs font-semibold hover:border-[#475569] hover:shadow-[0_0_8px_rgba(71,85,105,0.4)]';
+    return 'bg-[#1E293B] text-slate-200 border border-[#334155] font-bold';
   }
 
-  // LIGHT MODE: ALL SHIFT TEXT IS PURE BLACK (text-black) WITH GLASS BACKDROP & HOVER GLOW
+  // WHITE MODE: SLATE-900 BOLD TEXT WITH DEEP SATURATED CONTAINERS & BALANCED BORDERS (SLIGHTLY SOFTER CONTRAST)
   if (s === 'OFF' || s === '') {
-    return 'bg-[#EDF0F4]/80 text-black border border-[#CBD5E1] backdrop-blur-xs font-semibold hover:border-[#94A3B8] hover:shadow-[0_0_8px_rgba(203,213,225,0.6)]';
+    return 'bg-[#E2E8F0] text-slate-800 border border-[#CBD5E1] font-bold';
   }
   if (s === '07:00' || s === '7:00') {
-    return 'bg-[#DBEAFE]/80 text-black border border-[#93C5FD] backdrop-blur-xs font-semibold hover:border-[#3B82F6] hover:shadow-[0_0_8px_rgba(147,197,253,0.6)]';
+    return 'bg-[#BFDBFE] text-slate-900 border border-[#3B82F6] font-bold';
   }
   if (s === '08:00' || s === '8:00') {
-    return 'bg-[#D1FAE5]/80 text-black border border-[#6EE7B7] backdrop-blur-xs font-semibold hover:border-[#10B981] hover:shadow-[0_0_8px_rgba(110,231,183,0.6)]';
+    return 'bg-[#A7F3D0] text-slate-900 border border-[#10B981] font-bold';
   }
   if (s === '10:00') {
-    return 'bg-[#E0F2FE]/80 text-black border border-[#7DD3FC] backdrop-blur-xs font-semibold hover:border-[#0EA5E9] hover:shadow-[0_0_8px_rgba(125,211,252,0.6)]';
+    return 'bg-[#BAE6FD] text-slate-900 border border-[#0EA5E9] font-bold';
   }
   if (s === '12:00') {
-    return 'bg-[#E0E7FF]/80 text-black border border-[#A5B4FC] backdrop-blur-xs font-semibold hover:border-[#6366F1] hover:shadow-[0_0_8px_rgba(165,180,252,0.6)]';
+    return 'bg-[#C7D2FE] text-slate-900 border border-[#6366F1] font-bold';
   }
   if (s === '15:00') {
-    return 'bg-[#FEF3C7]/80 text-black border border-[#FDE047] backdrop-blur-xs font-semibold hover:border-[#D97706] hover:shadow-[0_0_8px_rgba(253,224,71,0.6)]';
+    return 'bg-[#FDE68A] text-slate-900 border border-[#F59E0B] font-bold';
   }
   if (s === '23:00') {
-    return 'bg-[#FFE4E6]/80 text-black border border-[#FDA4AF] backdrop-blur-xs font-semibold hover:border-[#EC4899] hover:shadow-[0_0_8px_rgba(253,164,175,0.6)]';
+    return 'bg-[#FECDD3] text-slate-900 border border-[#F43F5E] font-bold';
   }
   if (s === '14:00' || s === '16:00' || s === '17:00') {
-    return 'bg-[#EEF2FF]/80 text-black border border-[#C7D2FE] backdrop-blur-xs font-semibold hover:border-[#818CF8] hover:shadow-[0_0_8px_rgba(199,210,254,0.6)]';
+    return 'bg-[#C7D2FE] text-slate-900 border border-[#6366F1] font-bold';
   }
   if (s.includes('PH')) {
-    return 'bg-[#FCE7F3]/80 text-black border border-[#FBCFE8] backdrop-blur-xs font-semibold hover:border-[#D946EF] hover:shadow-[0_0_8px_rgba(251,207,232,0.6)]';
+    return 'bg-[#FBCFE8] text-slate-900 border border-[#EC4899] font-bold';
   }
   if (s.includes('CASUAL')) {
-    return 'bg-[#F3E8FF]/80 text-black border border-[#E9D5FF] backdrop-blur-xs font-semibold hover:border-[#A855F7] hover:shadow-[0_0_8px_rgba(233,213,255,0.6)]';
+    return 'bg-[#E9D5FF] text-slate-900 border border-[#A855F7] font-bold';
   }
   if (s.includes('SICK')) {
-    return 'bg-[#DBEAFE]/80 text-black border border-[#93C5FD] backdrop-blur-xs font-semibold hover:border-[#3B82F6] hover:shadow-[0_0_8px_rgba(147,197,253,0.6)]';
+    return 'bg-[#BFDBFE] text-slate-900 border border-[#3B82F6] font-bold';
   }
   if (s.includes('ANNUAL')) {
-    return 'bg-[#F3E8FF]/80 text-black border border-[#E9D5FF] backdrop-blur-xs font-semibold hover:border-[#A855F7] hover:shadow-[0_0_8px_rgba(233,213,255,0.6)]';
+    return 'bg-[#E9D5FF] text-slate-900 border border-[#A855F7] font-bold';
   }
   if (s.includes('UPL')) {
-    return 'bg-[#FEE2E2]/80 text-black border border-[#FCA5A5] backdrop-blur-xs font-semibold hover:border-[#EF4444] hover:shadow-[0_0_8px_rgba(252,165,165,0.6)]';
+    return 'bg-[#FECACA] text-slate-900 border border-[#EF4444] font-bold';
   }
 
-  return 'bg-[#F1F5F9]/80 text-black border border-[#CBD5E1] backdrop-blur-xs font-semibold hover:border-[#94A3B8] hover:shadow-[0_0_8px_rgba(203,213,225,0.6)]';
+  return 'bg-[#E2E8F0] text-slate-800 border border-[#CBD5E1] font-bold';
 }
 
 

@@ -34,30 +34,44 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleDarkMode,
 }) => {
   return (
-    <header className="bg-white/95 dark:bg-[#171E2B]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#293446] px-4 py-2 shrink-0 z-30 shadow-2xs transition-colors duration-200">
+    <header className="bg-white dark:bg-[#171E2B] border-b border-slate-200 dark:border-[#293446] px-4 py-2 shrink-0 z-40 shadow-xs transition-colors duration-150">
       <div className="max-w-[99%] mx-auto flex flex-wrap items-center justify-between gap-3">
-        {/* Title & Brand */}
-        <div className="flex items-center space-x-2.5">
-          <div className="p-1.5 bg-indigo-600 dark:bg-sky-500 rounded-lg text-white shadow-xs flex items-center justify-center">
-            <Calendar className="w-4 h-4" />
+        {/* Title & Brand (Creative Executive Badge) */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-linear-to-br from-indigo-600 to-indigo-700 dark:from-sky-500 dark:to-indigo-600 text-white shadow-xs flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <div>
+              <h1 className="text-xs sm:text-sm font-black tracking-tight text-slate-900 dark:text-white leading-none uppercase">
+                FFT SCHEDULE
+              </h1>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold tracking-wide mt-0.5">
+                FFT Operation Roster
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xs sm:text-sm font-black tracking-tight text-slate-900 dark:text-white leading-none uppercase">
-              FFT SCHEDULE
-            </h1>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold tracking-wide mt-0.5">
-              FFT Operation Roster
-            </p>
+
+          {/* Genesys Schedule Notice Banner (Compact Alert Pill) */}
+          <div className="hidden md:flex items-center gap-1.5 px-2.5 h-7 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25 text-[10px] font-semibold shrink-0">
+            <span className="text-amber-500 text-[10px]">⚠️</span>
+            <span>You must always check your Genesys app for your latest updated schedule</span>
           </div>
         </div>
 
-        {/* Controls: Refresh, Month, View Switcher & Dark Mode */}
+        {/* Mobile Warning Notice (Shows when screen is narrow) */}
+        <div className="flex md:hidden w-full items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25 text-[10px] font-semibold">
+          <span className="text-amber-500 text-[10px]">⚠️</span>
+          <span>You must always check your Genesys app for your latest updated schedule</span>
+        </div>
+
+        {/* Controls: Refresh, Month, View Switcher & Dark Mode (Symmetrical 32px / h-8 Height) */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Live Instant Refresh Button */}
           <button
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1C2533] hover:bg-slate-50 dark:hover:bg-[#232E40] text-slate-800 dark:text-[#E8EDF5] border border-slate-200 dark:border-[#293446] text-xs font-bold transition active:scale-95 shadow-2xs cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3 h-8 rounded-lg bg-white dark:bg-[#1C2533] hover:bg-slate-50 dark:hover:bg-[#232E40] text-slate-800 dark:text-[#E8EDF5] border border-slate-200 dark:border-[#293446] text-xs font-bold transition active:scale-95 shadow-2xs cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
             title="Pull live changes from Google Sheet immediately"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-indigo-600 dark:text-sky-400 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -65,7 +79,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {/* Month Selector */}
-          <div className="flex items-center bg-slate-50 dark:bg-[#1C2533] rounded-lg px-2.5 py-1.5 border border-slate-200 dark:border-[#293446] text-xs">
+          <div className="flex items-center bg-slate-50 dark:bg-[#1C2533] rounded-lg px-2.5 h-8 border border-slate-200 dark:border-[#293446] text-xs">
             <span className="text-[10px] font-black text-slate-400 dark:text-slate-400 mr-1.5 uppercase">Month:</span>
             <select
               value={activeTab}
@@ -81,10 +95,10 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Mode Switcher Tabs */}
-          <div className="inline-flex rounded-lg bg-slate-100/90 dark:bg-[#121722] p-0.5 border border-slate-200 dark:border-[#293446] text-xs font-semibold">
+          <div className="inline-flex rounded-lg bg-slate-100/90 dark:bg-[#121722] p-0.5 h-8 items-center border border-slate-200 dark:border-[#293446] text-xs font-semibold">
             <button
               onClick={() => onSelectViewMode('roster')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1 px-2.5 h-7 rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                 viewMode === 'roster'
                   ? 'bg-white dark:bg-[#1C2533] text-indigo-600 dark:text-sky-400 shadow-xs font-black'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -95,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               onClick={() => onSelectViewMode('leader')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1 px-2.5 h-7 rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                 viewMode === 'leader'
                   ? 'bg-white dark:bg-[#1C2533] text-indigo-600 dark:text-sky-400 shadow-xs font-black'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -106,7 +120,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               onClick={() => onSelectViewMode('stats')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1 px-2.5 h-7 rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                 viewMode === 'stats'
                   ? 'bg-white dark:bg-[#1C2533] text-indigo-600 dark:text-sky-400 shadow-xs font-black'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
