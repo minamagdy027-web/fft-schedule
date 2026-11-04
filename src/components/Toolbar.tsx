@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Search, X, ArrowLeftRight, Check, HelpCircle } from 'lucide-react';
-import { Agent } from '../types/roster';
-import { getStatusStyle } from '../utils/rosterUtils';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { Search, X, ArrowLeftRight, CalendarDays, SlidersHorizontal } from 'lucide-react';
+import { Agent, ViewMode } from '../types/roster';
+import { DAY_ORDER, getAgentOffPattern } from '../utils/rosterUtils';
 
 interface ToolbarProps {
   agents: Agent[];
@@ -10,8 +10,15 @@ interface ToolbarProps {
   onClearSelectedAgents: () => void;
   searchTerm: string;
   onSearchChange: (val: string) => void;
+  selectedOffPattern: string; // e.g. 'ALL', 'Fri - Sat', 'Sat - Sun', etc.
+  onSelectOffPattern: (pattern: string) => void;
+  selectedOffDays: Set<string>; // e.g. ['Sunday', 'Monday']
+  onToggleOffDay: (day: string) => void;
+  onClearOffFilter: () => void;
   totalAgentsCount: number;
   filteredAgentsCount: number;
+  viewMode?: ViewMode;
+  isDarkMode?: boolean;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -21,139 +28,160 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onClearSelectedAgents,
   searchTerm,
   onSearchChange,
+  selectedOffPattern,
+  onSelectOffPattern,
+  selectedOffDays,
+  onToggleOffDay,
+  onClearOffFilter,
   totalAgentsCount,
   filteredAgentsCount,
+  viewMode = 'roster',
+  isDarkMode = false,
 }) => {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [dropdownSearch, setDropdownSearch] = useState('');
-  const [showLegend, setShowLegend] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const [offDropdownOpen, setOffDropdownOpen] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const offContainerRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on outside click
+  // Close dropdowns on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setDropdownOpen(false);
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setSearchDropdownOpen(false);
+      }
+      if (
+        offContainerRef.current &&
+        !offContainerRef.current.contains(event.target as Node)
+      ) {
+        setOffDropdownOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const filteredDropdownAgents = agents.filter(
-    (a) =>
-      a.name.toLowerCase().includes(dropdownSearch.toLowerCase()) ||
-      a.sfId.toLowerCase().includes(dropdownSearch.toLowerCase())
-  );
+  // Compute available recurring off patterns across agents with counts
+  const offPatternsWithCounts = useMemo(() => {
+    const counts: Record<string, { label: string; count: number; days: string[] }> = {};
+    agents.forEach((a) => {
+      const { patternKey, patternLabel, recurringDays } = getAgentOffPattern(a);
+      if (patternKey && patternKey !== 'custom') {
+        if (!counts[patternKey]) {
+          counts[patternKey] = { label: patternLabel, count: 0, days: recurringDays };
+        }
+        counts[patternKey].count++;
+      }
+    });
+    return Object.entries(counts).sort((a, b) => b[1].count - a[1].count);
+  }, [agents]);
+
+  // Single unified search matching
+  const matchingAgents = useMemo(() => {
+    if (!searchTerm.trim()) return agents;
+    const q = searchTerm.toLowerCase().trim();
+    return agents.filter(
+      (a) =>
+        a.name.toLowerCase().includes(q) ||
+        a.sfId.toLowerCase().includes(q)
+    );
+  }, [agents, searchTerm]);
 
   const selectedAgentObjects = agents.filter((a) => selectedAgentIds.has(a.sfId));
-
-  const legendItems = [
-    { label: '08:00', desc: 'Morning Shift' },
-    { label: '10:00', desc: 'Mid-Morning' },
-    { label: '12:00', desc: 'Noon Shift' },
-    { label: '15:00', desc: 'Evening Shift' },
-    { label: '23:00', desc: 'Night Shift' },
-    { label: 'OFF', desc: 'Rest Day' },
-    { label: 'CASUAL', desc: 'Casual Leave' },
-    { label: 'SICK', desc: 'Sick Leave' },
-    { label: 'ANNUAL', desc: 'Annual Leave' },
-    { label: 'PH', desc: 'Public Holiday' },
-    { label: 'UPL', desc: 'Unpaid Leave' },
-  ];
+  const hasOffFilterActive = selectedOffPattern !== 'ALL' || selectedOffDays.size > 0;
 
   return (
-    <section className="bg-white border-b border-slate-200 px-4 py-2 shrink-0 relative z-30 text-xs">
-      <div className="max-w-[99%] mx-auto flex flex-wrap items-center justify-between gap-3">
-        {/* Left: Swap Filter & Search Box */}
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5 shrink-0">
-            <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Swap Filter:</span>
-          </span>
 
-          {/* Search Box & Dropdown Wrapper */}
-          <div className="relative w-80 sm:w-96 z-40" ref={containerRef}>
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search by name or SF ID..."
-                value={searchTerm}
-                onChange={(e) => onSearchChange(e.target.value)}
-                onFocus={() => setDropdownOpen(true)}
-                onClick={() => setDropdownOpen(true)}
-                className="w-full text-xs pl-8 pr-7 py-1.5 rounded-md border border-slate-300 outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 bg-slate-50 hover:bg-white transition"
-              />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
-              {searchTerm && (
-                <button
-                  onClick={() => onSearchChange('')}
-                  className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 font-bold text-xs p-0.5 cursor-pointer"
-                  title="Clear search"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+    <section className="bg-white/95 dark:bg-[#171E2B]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#293446] px-4 py-2 shrink-0 relative z-30 text-xs transition-colors duration-200">
+      <div className="max-w-[99%] mx-auto flex flex-wrap items-center justify-between gap-3">
+        {/* Left Section: Single Search Bar & Optional Off-Days Filter (Roster Only) */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Swap Label */}
+          {viewMode === 'roster' && (
+            <span className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5 shrink-0">
+              <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-600 dark:text-sky-400" />
+              <span>Roster:</span>
+            </span>
+          )}
+
+          {/* 1. SINGLE UNIFIED SEARCH INPUT (ONLY SHOWN ON OPERATION ROSTER) */}
+          {viewMode === 'roster' && (
+            <div className="relative w-64 sm:w-72 z-40" ref={searchContainerRef}>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search name or SF ID..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    onSearchChange(e.target.value);
+                    setSearchDropdownOpen(true);
+                  }}
+                  onFocus={() => setSearchDropdownOpen(true)}
+                  className="w-full text-xs pl-8 pr-7 py-1.5 rounded-lg border border-slate-300 dark:border-[#293446] outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 bg-slate-50 dark:bg-[#121722] text-slate-900 dark:text-[#E8EDF5] placeholder-slate-400 dark:placeholder-slate-500 transition shadow-2xs font-medium"
+                />
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2.5 top-2" />
+                {searchTerm && (
+                  <button
+                    onClick={() => onSearchChange('')}
+                    className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-xs p-0.5 cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
 
             {/* Dropdown Menu */}
-            {dropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-300 rounded-lg shadow-2xl max-h-80 overflow-hidden z-50 flex flex-col">
-                <div className="bg-slate-50 px-3 py-2 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-600">
+            {searchDropdownOpen && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-[#0b0e17] backdrop-blur-md border border-slate-200 dark:border-[#1b2234] rounded-lg shadow-xl max-h-72 overflow-hidden z-50 flex flex-col">
+                <div className="bg-slate-50 dark:bg-[#070a12] px-3 py-1.5 border-b border-slate-200 dark:border-[#1b2234] flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <span>
-                    {selectedAgentIds.size > 0
-                      ? `${selectedAgentIds.size} agent(s) selected for swap`
-                      : 'Select agents to compare for swaps'}
+                    {searchTerm
+                      ? `Matching Agents (${matchingAgents.length})`
+                      : `All Agents (${agents.length})`}
                   </span>
                   {selectedAgentIds.size > 0 && (
                     <button
                       onClick={onClearSelectedAgents}
-                      className="text-indigo-600 hover:text-indigo-800 text-[10px] font-bold cursor-pointer"
+                      className="text-cyan-600 dark:text-[#00d2ff] hover:underline text-[10px] font-bold cursor-pointer"
                     >
-                      Clear All
+                      Clear Selection
                     </button>
                   )}
                 </div>
 
-                {/* Dropdown Search Filter */}
-                <div className="p-2 border-b border-slate-100 bg-white">
-                  <input
-                    type="text"
-                    placeholder="Filter agent list..."
-                    value={dropdownSearch}
-                    onChange={(e) => setDropdownSearch(e.target.value)}
-                    className="w-full px-2 py-1 text-xs border border-slate-200 rounded outline-none focus:border-indigo-500 bg-slate-50"
-                  />
-                </div>
-
-                {/* Agent Checkbox List */}
-                <div className="overflow-y-auto divide-y divide-slate-100 p-1 max-h-52">
-                  {filteredDropdownAgents.length === 0 ? (
-                    <div className="p-3 text-center text-xs text-slate-400">
+                <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 p-1 max-h-60">
+                  {matchingAgents.length === 0 ? (
+                    <div className="p-4 text-center text-xs text-slate-400 dark:text-slate-500">
                       No matching agents found
                     </div>
                   ) : (
-                    filteredDropdownAgents.map((a) => {
+                    matchingAgents.map((a) => {
                       const isChecked = selectedAgentIds.has(a.sfId);
                       return (
                         <label
                           key={a.sfId}
-                          className={`flex items-center justify-between px-3 py-2 rounded-md cursor-pointer transition text-xs ${
+                          className={`flex items-center justify-between px-3 py-1.5 rounded-md cursor-pointer transition text-xs ${
                             isChecked
-                              ? 'bg-indigo-50 font-bold border-l-2 border-indigo-600'
-                              : 'hover:bg-slate-50'
+                              ? 'bg-indigo-50 dark:bg-indigo-950/70 font-bold border-l-2 border-indigo-600 dark:border-indigo-400'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 truncate">
+                          <div className="flex items-center gap-2 truncate">
                             <input
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => onToggleAgent(a.sfId)}
                               className="w-3.5 h-3.5 rounded text-indigo-600 accent-indigo-600 cursor-pointer shrink-0"
                             />
-                            <span className="text-slate-800 truncate font-medium">{a.name}</span>
+                            <span className="text-slate-800 dark:text-slate-200 truncate font-medium">
+                              {a.name}
+                            </span>
                           </div>
-                          <span className="font-mono text-[10px] text-slate-400 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded ml-2 shrink-0">
+                          <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded ml-2 shrink-0 border border-slate-200 dark:border-slate-700">
                             {a.sfId}
                           </span>
                         </label>
@@ -164,13 +192,174 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               </div>
             )}
           </div>
+          )}
 
-          {/* Selected Agent Badges Bar */}
+          {/* 2. CREATIVE OFF-DAYS & OFF-PATTERN FILTER (ONLY SHOWN ON OPERATION ROSTER) */}
+          {viewMode === 'roster' && (
+            <>
+            <div className="relative" ref={offContainerRef}>
+
+              <button
+                onClick={() => setOffDropdownOpen(!offDropdownOpen)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer shadow-2xs ${
+                  hasOffFilterActive
+                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 ring-1 ring-amber-400/40'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/80'
+                }`}
+                title="Filter agents by their weekly OFF days (e.g. Sat-Sun, Fri-Sat)"
+              >
+                <CalendarDays className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {selectedOffPattern !== 'ALL'
+                    ? selectedOffPattern
+                    : selectedOffDays.size > 0
+                    ? `Off: ${Array.from(selectedOffDays).map((d) => d.substring(0, 3)).join(', ')}`
+                    : 'Filter by Off Days'}
+                </span>
+              </button>
+
+              {/* Off Days Filter Popover */}
+              {offDropdownOpen && (
+                <div className="absolute top-full left-0 mt-1.5 w-76 sm:w-80 bg-white dark:bg-slate-900 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-lg shadow-2xl p-3 z-50">
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
+
+                    <div className="flex items-center gap-1.5">
+                      <CalendarDays className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span className="font-black text-slate-800 dark:text-slate-100 text-xs">
+                        Filter Agents by OFF Days
+                      </span>
+                    </div>
+                    {hasOffFilterActive && (
+                      <button
+                        onClick={() => {
+                          onClearOffFilter();
+                          setOffDropdownOpen(false);
+                        }}
+                        className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+
+                {/* Section A: Quick Toggle Single / Multiple Days of Week */}
+                <div className="mb-3">
+                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1.5">
+                    Off on Day (Click to toggle):
+                  </span>
+                  <div className="grid grid-cols-7 gap-1">
+                    {DAY_ORDER.map((day) => {
+                      const short = day.substring(0, 3);
+                      const isSelected = selectedOffDays.has(day);
+                      return (
+                        <button
+                          key={day}
+                          onClick={() => {
+                            onToggleOffDay(day);
+                          }}
+                          className={`py-1 text-[10px] font-black rounded border transition cursor-pointer text-center ${
+                            isSelected
+                              ? 'bg-amber-500 text-white border-amber-600 shadow-2xs scale-102'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                          }`}
+                          title={`Toggle ${day} Off`}
+                        >
+                          {short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Section B: Predefined Recurring Off Patterns with Live Counts */}
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1.5">
+                    Recurring Off Patterns:
+                  </span>
+                  <div className="space-y-1 max-h-44 overflow-y-auto pr-0.5">
+                    <button
+                      onClick={() => {
+                        onSelectOffPattern('ALL');
+                        setOffDropdownOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition cursor-pointer ${
+                        selectedOffPattern === 'ALL' && selectedOffDays.size === 0
+                          ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <span>All Off Schedules</span>
+                      <span className="font-bold text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-400">
+                        {agents.length}
+                      </span>
+                    </button>
+
+                    {offPatternsWithCounts.map(([key, item]) => {
+                      const isSelected = selectedOffPattern === key;
+                      return (
+                        <button
+                          key={key}
+                          onClick={() => {
+                            onSelectOffPattern(key);
+                            setOffDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 font-bold border border-amber-300 dark:border-amber-700'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px]">🏖️</span>
+                            <span>{item.label}</span>
+                          </div>
+                          <span className="font-bold text-[10px] bg-amber-100/80 dark:bg-amber-950 text-amber-900 dark:text-amber-300 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                            {item.count} agents
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Genesys Schedule Notice Banner */}
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold shrink-0">
+            <span className="text-amber-500">⚠️</span>
+            <span>You must always check your Genesys app for your latest updated schedule</span>
+          </div>
+
+
+          {/* Active Off Filter Chip Indicator */}
+          {hasOffFilterActive && (
+            <span className="inline-flex items-center gap-1 bg-amber-100/80 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs">
+              <span>
+                🏖️{' '}
+                {selectedOffPattern !== 'ALL'
+                  ? selectedOffPattern
+                  : Array.from(selectedOffDays).map((d) => d.substring(0, 3)).join(' & ')}{' '}
+                Off
+              </span>
+              <button
+                onClick={onClearOffFilter}
+                className="hover:text-red-500 font-black cursor-pointer ml-1 text-xs"
+                title="Clear off filter"
+              >
+                ×
+              </button>
+            </span>
+          )}
+          </>
+          )}
+
+          {/* Selected Agent Badges for Swap */}
           <div className="flex flex-wrap items-center gap-1.5">
             {selectedAgentObjects.map((agent) => (
               <span
                 key={agent.sfId}
-                className="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs"
+                className="inline-flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs"
               >
                 <span>{agent.name.split(' ')[0]}</span>
                 <span className="font-mono text-[9px] text-indigo-400">({agent.sfId})</span>
@@ -186,50 +375,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           </div>
         </div>
 
-        {/* Right: Agent Count & Legend Toggle */}
+        {/* Right Section: Filtered Agents Count */}
         <div className="flex items-center gap-3">
-          <div className="text-[11px] text-slate-500 font-medium">
-            Showing <strong className="text-slate-800">{filteredAgentsCount}</strong> of{' '}
-            <span className="text-slate-600">{totalAgentsCount}</span> agents
-          </div>
-
-          {/* Shift Palette Legend Toggle */}
-          <div className="relative">
-            <button
-              onClick={() => setShowLegend(!showLegend)}
-              className="flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-medium text-[11px] cursor-pointer"
-            >
-              <HelpCircle className="w-3 h-3 text-slate-400" />
-              <span>Shift Legend</span>
-            </button>
-
-            {showLegend && (
-              <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-slate-200 rounded-lg shadow-xl p-3 z-50">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                  <span className="font-bold text-slate-800 text-xs">Shift Color Palette</span>
-                  <button
-                    onClick={() => setShowLegend(false)}
-                    className="text-slate-400 hover:text-slate-600 text-xs"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {legendItems.map((item) => (
-                    <div key={item.label} className="flex items-center gap-1.5 text-[10px]">
-                      <span
-                        className={`inline-block px-1.5 py-0.5 rounded font-mono text-[9px] ${getStatusStyle(
-                          item.label
-                        )}`}
-                      >
-                        {item.label}
-                      </span>
-                      <span className="text-slate-600 truncate">{item.desc}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            Showing <strong className="text-slate-800 dark:text-slate-100">{filteredAgentsCount}</strong> of{' '}
+            <span className="text-slate-600 dark:text-slate-400">{totalAgentsCount}</span> agents
           </div>
         </div>
       </div>

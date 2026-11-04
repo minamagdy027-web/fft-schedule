@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Agent, RosterResponse, ViewMode } from './types/roster';
 import { mockRosterData } from './data/mockRoster';
-import { DEFAULT_API_URL } from './utils/rosterUtils';
+import { DEFAULT_API_URL, findTodayDateString, getAgentOffPattern } from './utils/rosterUtils';
 import { Header } from './components/Header';
 import { Toolbar } from './components/Toolbar';
 import { RosterTable } from './components/RosterTable';
@@ -30,6 +30,59 @@ export default function App() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedLeaderDate, setSelectedLeaderDate] = useState<string>('1');
   const [modalAgent, setModalAgent] = useState<Agent | null>(null);
+
+  // Dark Mode State
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('fft_theme_mode');
+      if (saved) return saved === 'dark';
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (isDarkMode) {
+        document.documentElement.classList.add('dark');
+        localStorage.setItem('fft_theme_mode', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        localStorage.setItem('fft_theme_mode', 'light');
+      }
+    } catch (e) {
+      console.warn('Storage theme sync notice:', e);
+    }
+  }, [isDarkMode]);
+
+  const handleToggleDarkMode = () => {
+    setIsDarkMode((prev) => !prev);
+  };
+
+  // Off Pattern & Days Filter States
+  const [selectedOffPattern, setSelectedOffPattern] = useState<string>('ALL');
+  const [selectedOffDays, setSelectedOffDays] = useState<Set<string>>(new Set());
+
+  const handleToggleOffDay = (day: string) => {
+    setSelectedOffPattern('ALL');
+    setSelectedOffDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
+  };
+
+  const handleSelectOffPattern = (pattern: string) => {
+    setSelectedOffPattern(pattern);
+    setSelectedOffDays(new Set());
+  };
+
+  const handleClearOffFilter = () => {
+    setSelectedOffPattern('ALL');
+    setSelectedOffDays(new Set());
+  };
 
   // Core Data Fetcher from Google Apps Script Web App
   const loadData = useCallback(
@@ -64,7 +117,7 @@ export default function App() {
             setActiveTab(fetchedData.activeTab);
           }
           if (fetchedData.dates && fetchedData.dates.length > 0) {
-            setSelectedLeaderDate(fetchedData.dates[0].date);
+            setSelectedLeaderDate(findTodayDateString(fetchedData.dates));
           }
         } else {
           console.warn('Fetched data structure incomplete, using current data state');
@@ -82,11 +135,11 @@ export default function App() {
   // Initial load
   useEffect(() => {
     loadData();
-    // Default leader date
     if (mockRosterData.dates && mockRosterData.dates.length > 0) {
-      setSelectedLeaderDate(mockRosterData.dates[0].date);
+      setSelectedLeaderDate(findTodayDateString(mockRosterData.dates));
     }
   }, []);
+
 
   // Tab change
   const handleSelectTab = (newTab: string) => {
@@ -114,27 +167,50 @@ export default function App() {
   const handleResetFilters = () => {
     setSelectedAgentIds(new Set());
     setSearchTerm('');
+    setSelectedOffPattern('ALL');
+    setSelectedOffDays(new Set());
   };
 
   // Filter agents for display
   const agentsToDisplay = data.agents.filter((a) => {
-    // If agents selected in swap filter, restrict roster table to selected agents
+    // 1. If agents selected in swap filter, restrict roster table to selected agents
     if (selectedAgentIds.size > 0 && !selectedAgentIds.has(a.sfId)) {
       return false;
     }
-    // Search query filter
+
+    // 2. Search query filter (matches name or SFID)
     if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
+      const q = searchTerm.toLowerCase().trim();
       const matchName = a.name.toLowerCase().includes(q);
       const matchId = a.sfId.toLowerCase().includes(q);
-      return matchName || matchId;
+      if (!matchName && !matchId) return false;
     }
+
+    // 3. Predefined Off Pattern filter (e.g. "Fri - Sat", "Sat - Sun", "Sun - Mon")
+    if (selectedOffPattern !== 'ALL') {
+      const { patternKey } = getAgentOffPattern(a);
+      if (patternKey !== selectedOffPattern) return false;
+    }
+
+    // 4. Custom Off Days filter (must have status 'OFF' on all selected days)
+    if (selectedOffDays.size > 0) {
+      const offDaysInSchedule = new Set(
+        a.schedule
+          .filter((s) => (s.status || '').trim().toUpperCase() === 'OFF')
+          .map((s) => s.day)
+      );
+      for (const reqDay of selectedOffDays) {
+        if (!offDaysInSchedule.has(reqDay)) return false;
+      }
+    }
+
     return true;
   });
 
   return (
-    <div className="h-screen flex flex-col bg-slate-100 text-slate-800 overflow-hidden font-sans select-none">
-      {/* 1. Header Bar */}
+    <div className="h-screen flex flex-col bg-[#F5F7FA] dark:bg-[#10141D] text-[#182338] dark:text-[#E8EDF5] overflow-hidden font-sans select-none transition-colors duration-200">
+
+      {/* 1. Header Bar with Mode & Dark Toggle */}
       <Header
         tabs={data.tabs}
         activeTab={activeTab}
@@ -143,10 +219,11 @@ export default function App() {
         onSelectViewMode={setViewMode}
         onRefresh={() => loadData(activeTab, true)}
         isRefreshing={isRefreshing}
-        onResetFilters={handleResetFilters}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={handleToggleDarkMode}
       />
 
-      {/* 2. Structured Swap Tool & Search Toolbar */}
+      {/* 2. Structured Single Search & Off-Days Filter Toolbar */}
       <Toolbar
         agents={data.agents}
         selectedAgentIds={selectedAgentIds}
@@ -154,27 +231,34 @@ export default function App() {
         onClearSelectedAgents={handleClearSelectedAgents}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
+        selectedOffPattern={selectedOffPattern}
+        onSelectOffPattern={handleSelectOffPattern}
+        selectedOffDays={selectedOffDays}
+        onToggleOffDay={handleToggleOffDay}
+        onClearOffFilter={handleClearOffFilter}
         totalAgentsCount={data.agents.length}
         filteredAgentsCount={agentsToDisplay.length}
+        viewMode={viewMode}
+        isDarkMode={isDarkMode}
       />
 
       {/* 3. Main Workspace Area */}
       <main className="flex-1 p-2 sm:p-3 overflow-hidden flex flex-col">
         {isLoading ? (
-          <div className="flex-1 flex flex-col items-center justify-center bg-white rounded-lg border border-slate-200">
-            <div className="w-9 h-9 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">
+          <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 transition-colors">
+            <div className="w-9 h-9 border-3 border-indigo-600 dark:border-indigo-400 border-t-transparent rounded-full animate-spin mb-3"></div>
+            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
               Loading FFT Schedule...
             </p>
           </div>
         ) : data.agents.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center bg-white rounded-lg border border-slate-200 p-8 text-center">
-            <p className="text-xs text-slate-600 font-semibold mb-3">
+          <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-8 text-center transition-colors">
+            <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold mb-3">
               Unable to reach Google Apps Script or no active agents found in tab &ldquo;{activeTab}&rdquo;.
             </p>
             <button
               onClick={() => loadData(activeTab, true)}
-              className="px-3 py-1.5 bg-indigo-600 text-white rounded text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-xs"
+              className="px-3 py-1.5 bg-indigo-600 dark:bg-indigo-500 text-white rounded text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-xs"
             >
               Retry Sync
             </button>
@@ -190,6 +274,7 @@ export default function App() {
                 onSelectAgent={setModalAgent}
                 onToggleAgentSwap={handleToggleAgent}
                 onClearFilters={handleResetFilters}
+                isDarkMode={isDarkMode}
               />
             )}
 
@@ -201,6 +286,7 @@ export default function App() {
                 selectedDate={selectedLeaderDate}
                 onSelectDate={setSelectedLeaderDate}
                 onSelectAgent={setModalAgent}
+                isDarkMode={isDarkMode}
               />
             )}
 
@@ -210,6 +296,7 @@ export default function App() {
                 dates={data.dates}
                 agents={data.agents}
                 onSelectAgent={setModalAgent}
+                isDarkMode={isDarkMode}
               />
             )}
           </>
@@ -218,8 +305,13 @@ export default function App() {
 
       {/* Agent Profile Details Modal */}
       {modalAgent && (
-        <AgentModal agent={modalAgent} onClose={() => setModalAgent(null)} />
+        <AgentModal
+          agent={modalAgent}
+          onClose={() => setModalAgent(null)}
+          isDarkMode={isDarkMode}
+        />
       )}
     </div>
   );
 }
+
