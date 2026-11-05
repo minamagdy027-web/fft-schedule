@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, X, ArrowLeftRight, CalendarDays, SlidersHorizontal } from 'lucide-react';
-import { Agent, ViewMode } from '../types/roster';
-import { DAY_ORDER, getAgentOffPattern } from '../utils/rosterUtils';
+import { Agent, TeamId, ViewMode } from '../types/roster';
+import { DAY_ORDER, getAgentOffPattern, TEAMS } from '../utils/rosterUtils';
 
 interface ToolbarProps {
   agents: Agent[];
@@ -19,6 +19,8 @@ interface ToolbarProps {
   filteredAgentsCount: number;
   viewMode?: ViewMode;
   isDarkMode?: boolean;
+  activeTeam?: TeamId;
+  onSelectTeam?: (teamId: TeamId) => void;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -37,7 +39,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   filteredAgentsCount,
   viewMode = 'roster',
   isDarkMode = false,
+  activeTeam = 'online',
+  onSelectTeam,
 }) => {
+  const activeTeamObj = TEAMS.find((t) => t.id === activeTeam);
   const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
   const [offDropdownOpen, setOffDropdownOpen] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -369,8 +374,33 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           </div>
         </div>
 
-        {/* Right Section: Filtered Agents Count */}
+        {/* Right Section: Team Switcher Bar & Filtered Agents Count */}
         <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              TEAM:
+            </span>
+            <div className="inline-flex rounded-lg bg-slate-100/90 dark:bg-[#121722] p-0.5 h-7 items-center border border-slate-200 dark:border-[#293446] text-xs font-semibold shadow-2xs">
+              {TEAMS.map((team) => {
+                const isActive = activeTeam === team.id;
+                return (
+                  <button
+                    key={team.id}
+                    onClick={() => onSelectTeam && onSelectTeam(team.id)}
+                    className={`px-2.5 h-6 rounded-md transition cursor-pointer whitespace-nowrap shrink-0 text-xs ${
+                      isActive
+                        ? 'bg-white dark:bg-[#1C2533] text-indigo-600 dark:text-sky-400 shadow-xs font-black ring-1 ring-slate-200 dark:ring-slate-700'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-bold'
+                    }`}
+                    title={`${team.name} - ${team.description}`}
+                  >
+                    <span>{team.shortName}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
             Showing <strong className="text-slate-800 dark:text-slate-100">{filteredAgentsCount}</strong> of{' '}
             <span className="text-slate-600 dark:text-slate-400">{totalAgentsCount}</span> agents

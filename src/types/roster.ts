@@ -25,6 +25,16 @@ export interface RosterResponse {
 
 export type ViewMode = 'roster' | 'leader' | 'stats';
 
+export type TeamId = 'online' | 'adm' | 'qm' | 'ac';
+
+export interface TeamOption {
+  id: TeamId;
+  name: string;
+  shortName: string;
+  icon: string;
+  description: string;
+}
+
 export interface ShiftStatCount {
   [status: string]: number;
 }

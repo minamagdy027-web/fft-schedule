@@ -162,7 +162,7 @@ const AgentRow = React.memo<AgentRowProps>(({
               }`}
             >
               <div
-                className={`w-full h-[26px] flex items-center justify-center text-center px-0.5 rounded-[6px] text-[12px] font-bold leading-none select-none tracking-tight ${getStatusStyle(
+                className={`w-full h-[26px] flex items-center justify-center text-center px-0.5 rounded-[6px] text-[12px] font-bold leading-none select-none tracking-tight transition-all duration-150 hover:brightness-110 hover:scale-[1.02] cursor-pointer ${getStatusStyle(
                   s.status,
                   isDarkMode
                 )}`}

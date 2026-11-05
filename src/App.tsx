@@ -4,9 +4,9 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Agent, RosterResponse, ViewMode } from './types/roster';
+import { Agent, RosterResponse, TeamId, ViewMode } from './types/roster';
 import { mockRosterData } from './data/mockRoster';
-import { DEFAULT_API_URL, findTodayDateString, getAgentOffPattern } from './utils/rosterUtils';
+import { DEFAULT_API_URL, findTodayDateString, getAgentOffPattern, getTabForTeam, getTeamFromTab } from './utils/rosterUtils';
 import { Header } from './components/Header';
 import { Toolbar } from './components/Toolbar';
 import { RosterTable } from './components/RosterTable';
@@ -22,6 +22,7 @@ export default function App() {
 
   const [data, setData] = useState<RosterResponse>(mockRosterData);
   const [activeTab, setActiveTab] = useState<string>(mockRosterData.activeTab);
+  const [activeTeam, setActiveTeam] = useState<TeamId>(() => getTeamFromTab(mockRosterData.activeTab));
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
@@ -115,6 +116,7 @@ export default function App() {
           setData(fetchedData);
           if (fetchedData.activeTab) {
             setActiveTab(fetchedData.activeTab);
+            setActiveTeam(getTeamFromTab(fetchedData.activeTab));
           }
           if (fetchedData.dates && fetchedData.dates.length > 0) {
             setSelectedLeaderDate(findTodayDateString(fetchedData.dates));
@@ -140,11 +142,23 @@ export default function App() {
     }
   }, []);
 
-
   // Tab change
   const handleSelectTab = (newTab: string) => {
     setActiveTab(newTab);
+    setActiveTeam(getTeamFromTab(newTab));
     loadData(newTab, false);
+  };
+
+  // Team change (creative switcher)
+  const handleSelectTeam = (teamId: TeamId) => {
+    setActiveTeam(teamId);
+    const targetTab = getTabForTeam(teamId, data.tabs);
+    setActiveTab(targetTab);
+    setSelectedAgentIds(new Set());
+    setSearchTerm('');
+    setSelectedOffPattern('ALL');
+    setSelectedOffDays(new Set());
+    loadData(targetTab, false);
   };
 
   // Toggle agent in swap filter
@@ -215,6 +229,8 @@ export default function App() {
         tabs={data.tabs}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
+        activeTeam={activeTeam}
+        onSelectTeam={handleSelectTeam}
         viewMode={viewMode}
         onSelectViewMode={setViewMode}
         onRefresh={() => loadData(activeTab, true)}
@@ -240,6 +256,8 @@ export default function App() {
         filteredAgentsCount={agentsToDisplay.length}
         viewMode={viewMode}
         isDarkMode={isDarkMode}
+        activeTeam={activeTeam}
+        onSelectTeam={handleSelectTeam}
       />
 
       {/* 3. Main Workspace Area */}
@@ -297,6 +315,7 @@ export default function App() {
                 agents={data.agents}
                 onSelectAgent={setModalAgent}
                 isDarkMode={isDarkMode}
+                activeTeam={activeTeam}
               />
             )}
           </>

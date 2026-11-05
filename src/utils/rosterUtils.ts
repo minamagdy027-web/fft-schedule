@@ -1,4 +1,4 @@
-import { Agent, AgentStats, DateColumn, ShiftStatCount } from '../types/roster';
+import { Agent, AgentStats, DateColumn, ShiftStatCount, TeamId, TeamOption } from '../types/roster';
 
 export const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzZ3kLxy4hoRqacbuZXWhlJipHBssAboaUngFi_zNBul-T0rGnBlaaNEDkVsZENTIaxIw/exec";
 
@@ -235,5 +235,56 @@ export function findTodayDateString(dates: DateColumn[]): string {
 
   // Fallback to first date available
   return dates[0].date;
+}
+
+export const TEAMS: TeamOption[] = [
+  { id: 'online', name: 'Online Team', shortName: 'Online', icon: '', description: 'Main Operation Roster' },
+  { id: 'adm', name: 'ADM Team', shortName: 'ADM', icon: '', description: 'Administration Roster' },
+  { id: 'qm', name: 'QM Team', shortName: 'QM', icon: '', description: 'Quality Management Roster' },
+  { id: 'ac', name: 'AC Team', shortName: 'AC', icon: '', description: 'AC Operation Roster' },
+];
+
+export function getTabForTeam(teamId: TeamId, availableTabs: string[]): string {
+  if (!availableTabs || availableTabs.length === 0) return 'Nov-26';
+
+  if (teamId === 'adm') {
+    const match = availableTabs.find(
+      (t) => t.toLowerCase().includes('adm') || t.includes('(1)')
+    );
+    if (match) return match;
+    return availableTabs[1] || availableTabs[0];
+  }
+  if (teamId === 'qm') {
+    const match = availableTabs.find(
+      (t) => t.toLowerCase().includes('qm') || t.includes('(2)')
+    );
+    if (match) return match;
+    return availableTabs[2] || availableTabs[0];
+  }
+  if (teamId === 'ac') {
+    const match = availableTabs.find(
+      (t) => t.toLowerCase().includes('ac') || t.includes('(3)')
+    );
+    if (match) return match;
+    return availableTabs[3] || availableTabs[0];
+  }
+  // Online Team (Main)
+  const main = availableTabs.find(
+    (t) =>
+      t.toLowerCase().includes('online') ||
+      (!t.includes('(') &&
+        !t.toLowerCase().includes('adm') &&
+        !t.toLowerCase().includes('qm') &&
+        !t.toLowerCase().includes('ac'))
+  );
+  return main || availableTabs[0];
+}
+
+export function getTeamFromTab(tabName: string): TeamId {
+  const lower = String(tabName || '').toLowerCase();
+  if (lower.includes('adm') || tabName.includes('(1)')) return 'adm';
+  if (lower.includes('qm') || tabName.includes('(2)')) return 'qm';
+  if (lower.includes('ac') || tabName.includes('(3)')) return 'ac';
+  return 'online';
 }
 

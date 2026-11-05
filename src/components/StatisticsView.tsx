@@ -1,74 +1,43 @@
 import React, { useMemo } from 'react';
-import { Agent, DateColumn } from '../types/roster';
-import { getStatusStyle } from '../utils/rosterUtils';
-import { Table, CalendarDays, Users } from 'lucide-react';
+import { Agent, DateColumn, TeamId } from '../types/roster';
+import { getStatusStyle, TEAMS } from '../utils/rosterUtils';
+import { Table, Users } from 'lucide-react';
 
 interface StatisticsViewProps {
   dates: DateColumn[];
   agents: Agent[];
   onSelectAgent?: (agent: Agent) => void;
   isDarkMode?: boolean;
+  activeTeam?: TeamId;
 }
 
-// Exactly identified InfoPiP agent IDs matching the Google Sheets dataset
-const INFO_PIP_AGENT_IDS = new Set([
-  '13104879', // Fatma Yehia Zakaria
-  '13011182', // Diaa Ali Hamed
-  '13107075', // Mina Magdy Makram Naseem
-  '13106985', // Mohamed Ahmed Abdelhalim Ahmed Farahat
-  '13107577', // Youssef Shreif Elsayed Ibrahim
-  '13107631', // Mohamed Ayman Mohamed Ishak
-  '13107772', // Mohamed Reda Abdelsalam Younes
-  '13107747', // Belal Ahmed Shaheen
-]);
-
-const TABLE_1_SHIFTS = [
-  '7:00:00',
-  '8:00:00',
-  '10:00:00',
-  '12:00:00',
-  '14:00:00',
-  '15:00:00',
-  '16:00:00',
-  '17:00:00',
-  '23:00:00',
-];
-
-const TABLE_1_LEAVES = [
-  'Annual',
-  'Casual',
-  'Sick',
-  'PH',
+const LEAVE_CATEGORIES = new Set([
   'OFF',
-];
-
-const TABLE_2_SHIFTS = [
-  '8:00:00',
-  '10:00:00',
-  '12:00:00',
-  '14:00:00',
-  '15:00:00',
-  '16:00:00',
-  '17:00:00',
-  '23:00:00',
-];
+  'ANNUAL',
+  'CASUAL',
+  'SICK',
+  'SICK LEAVE',
+  'PH',
+  'UPL',
+  'LEAVE',
+]);
 
 function normalizeStatus(raw: string): string {
   const s = (raw || '').trim().toUpperCase();
-  if (s === '07:00' || s === '7:00' || s === '7:00:00') return '7:00:00';
-  if (s === '08:00' || s === '8:00' || s === '8:00:00') return '8:00:00';
-  if (s === '10:00' || s === '10:00:00') return '10:00:00';
-  if (s === '12:00' || s === '12:00:00') return '12:00:00';
-  if (s === '14:00' || s === '14:00:00') return '14:00:00';
-  if (s === '15:00' || s === '15:00:00') return '15:00:00';
-  if (s === '16:00' || s === '16:00:00') return '16:00:00';
-  if (s === '17:00' || s === '17:00:00') return '17:00:00';
-  if (s === '23:00' || s === '23:00:00') return '23:00:00';
+  if (!s || s === 'OFF' || s === '00:00' || s === '0:00' || s === '0:00:00') return 'OFF';
   if (s.includes('ANNUAL')) return 'Annual';
   if (s.includes('CASUAL')) return 'Casual';
   if (s.includes('SICK')) return 'Sick';
   if (s.includes('PH')) return 'PH';
-  if (s === 'OFF' || s === '') return 'OFF';
+  if (s.includes('UPL')) return 'UPL';
+
+  if (s.includes(':')) {
+    const parts = s.split(':');
+    const h = parts[0].padStart(2, '0');
+    const m = (parts[1] || '00').padStart(2, '0');
+    const sec = (parts[2] || '00').padStart(2, '0');
+    return `${h}:${m}:${sec}`;
+  }
   return s;
 }
 
@@ -76,12 +45,57 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
   dates,
   agents,
   isDarkMode = false,
+  activeTeam = 'online',
 }) => {
-  // Compute Table 1 (Shifts) daily statistics across all roster agents
+  const activeTeamObj = TEAMS.find((t) => t.id === activeTeam) || TEAMS[0];
+
+  // Dynamically extract all working shifts present in the roster for the active team
+  const allWorkingShiftsInRoster = useMemo(() => {
+    const shiftSet = new Set<string>();
+    agents.forEach((ag) => {
+      ag.schedule.forEach((s) => {
+        const norm = normalizeStatus(s.status);
+        if (!LEAVE_CATEGORIES.has(norm.toUpperCase()) && norm !== 'OFF') {
+          shiftSet.add(norm);
+        }
+      });
+    });
+    return Array.from(shiftSet).sort((a, b) => {
+      const timeToMinutes = (t: string) => {
+        const parts = t.split(':');
+        return parseInt(parts[0] || '0', 10) * 60 + parseInt(parts[1] || '0', 10);
+      };
+      return timeToMinutes(a) - timeToMinutes(b);
+    });
+  }, [agents]);
+
+  // Dynamically extract all leave categories present in the roster for the active team
+  const allLeavesInRoster = useMemo(() => {
+    const leaveSet = new Set<string>();
+    agents.forEach((ag) => {
+      ag.schedule.forEach((s) => {
+        const norm = normalizeStatus(s.status);
+        if (LEAVE_CATEGORIES.has(norm.toUpperCase()) || norm === 'OFF') {
+          leaveSet.add(norm);
+        }
+      });
+    });
+    const preferredOrder = ['Annual', 'Casual', 'Sick', 'PH', 'UPL', 'OFF'];
+    return Array.from(leaveSet).sort((a, b) => {
+      const ia = preferredOrder.indexOf(a);
+      const ib = preferredOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [agents]);
+
+  // Compute Table 1 (Shifts & Leaves) daily statistics 100% dynamically from actual agent roster
   const table1Data = useMemo(() => {
     return dates.map((d) => {
       const counts: Record<string, number> = {};
-      [...TABLE_1_SHIFTS, ...TABLE_1_LEAVES].forEach((k) => {
+      [...allWorkingShiftsInRoster, ...allLeavesInRoster].forEach((k) => {
         counts[k] = 0;
       });
 
@@ -91,13 +105,9 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
         const match = ag.schedule.find((s) => s.date === d.date);
         const norm = normalizeStatus(match ? match.status : 'OFF');
 
-        if (counts[norm] !== undefined) {
-          counts[norm]++;
-        } else if (norm === 'OFF') {
-          counts['OFF']++;
-        }
+        counts[norm] = (counts[norm] || 0) + 1;
 
-        if (TABLE_1_SHIFTS.includes(norm)) {
+        if (!LEAVE_CATEGORIES.has(norm.toUpperCase()) && norm !== 'OFF') {
           scheduledAgents++;
         }
       });
@@ -109,66 +119,23 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
         scheduledAgents,
       };
     });
-  }, [dates, agents]);
+  }, [dates, agents, allWorkingShiftsInRoster, allLeavesInRoster]);
 
-  // Compute Table 2 (InfoPiP Shifts) daily statistics across InfoPiP agents
-  const infoPipAgents = useMemo(() => {
-    const list = agents.filter((a) => INFO_PIP_AGENT_IDS.has(a.sfId));
-    // If not matching by ID, fallback to agents subset
-    return list.length > 0 ? list : agents.slice(0, 8);
-  }, [agents]);
-
-  const table2Data = useMemo(() => {
-    return dates.map((d) => {
-      const counts: Record<string, number> = {};
-      TABLE_2_SHIFTS.forEach((k) => {
-        counts[k] = 0;
-      });
-
-      let scheduledAgents = 0;
-
-      infoPipAgents.forEach((ag) => {
-        const match = ag.schedule.find((s) => s.date === d.date);
-        const norm = normalizeStatus(match ? match.status : 'OFF');
-
-        if (counts[norm] !== undefined) {
-          counts[norm]++;
-          scheduledAgents++;
-        }
-      });
-
-      return {
-        date: d.date,
-        day: d.day,
-        counts,
-        scheduledAgents,
-      };
-    });
-  }, [dates, infoPipAgents]);
-
-  // Filter out any shift row that has all zeroes across the entire month
+  // Hide shift rows with zero monthly count
   const activeTable1Shifts = useMemo(() => {
-    return TABLE_1_SHIFTS.filter((shiftLabel) => {
+    return allWorkingShiftsInRoster.filter((shiftLabel) => {
       const total = table1Data.reduce((sum, d) => sum + (d.counts[shiftLabel] || 0), 0);
       return total > 0;
     });
-  }, [table1Data]);
+  }, [allWorkingShiftsInRoster, table1Data]);
 
-  // Filter out any leave row that has all zeroes across the entire month
+  // Hide leave rows with zero monthly count
   const activeTable1Leaves = useMemo(() => {
-    return TABLE_1_LEAVES.filter((leaveLabel) => {
+    return allLeavesInRoster.filter((leaveLabel) => {
       const total = table1Data.reduce((sum, d) => sum + (d.counts[leaveLabel] || 0), 0);
       return total > 0;
     });
-  }, [table1Data]);
-
-  // Filter out any InfoPiP shift row that has all zeroes across the entire month
-  const activeTable2Shifts = useMemo(() => {
-    return TABLE_2_SHIFTS.filter((shiftLabel) => {
-      const total = table2Data.reduce((sum, d) => sum + (d.counts[shiftLabel] || 0), 0);
-      return total > 0;
-    });
-  }, [table2Data]);
+  }, [allLeavesInRoster, table1Data]);
 
   return (
     <div className="flex-1 bg-white dark:bg-[#171E2B] rounded-xl border border-slate-200 dark:border-[#293446] shadow-xs overflow-hidden flex flex-col transition-colors duration-200">
@@ -177,7 +144,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
         <div className="flex items-center gap-2">
           <Table className="w-4 h-4 text-indigo-600 dark:text-sky-400" />
           <h2 className="text-xs font-black text-slate-900 dark:text-[#E8EDF5] uppercase tracking-wider">
-            OPERATION ROSTER & INFOPIP STATISTICS
+            {`${activeTeamObj.name.toUpperCase()} OPERATION ROSTER STATISTICS`}
           </h2>
         </div>
         <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-[#9AA9BB] font-semibold">
@@ -185,22 +152,18 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
             <Users className="w-3.5 h-3.5 text-indigo-500 dark:text-sky-400" />
             <span>Roster: {agents.length} agents</span>
           </span>
-          <span className="flex items-center gap-1">
-            <CalendarDays className="w-3.5 h-3.5 text-amber-500" />
-            <span>InfoPiP: {infoPipAgents.length} agents</span>
-          </span>
         </div>
       </div>
 
       {/* Tables Container */}
       <div className="flex-1 overflow-auto p-3 space-y-6">
         {/* ==========================================================================
-            TABLE 1: SHIFTS (Only Active Shifts & Leaves with Real Data)
+            OPERATIONAL SHIFTS & LEAVES BREAKDOWN
             ========================================================================== */}
         <div className="border border-slate-200 dark:border-[#293446] rounded-xl overflow-hidden bg-white dark:bg-[#171E2B] shadow-2xs">
           <div className="px-3 py-1.5 bg-slate-100 dark:bg-[#121722] border-b border-slate-200 dark:border-[#293446] flex items-center justify-between">
             <span className="text-[11px] font-black text-slate-800 dark:text-[#E8EDF5] uppercase tracking-wide">
-              Table 1: Operational Shifts & Leaves Breakdown
+              {`${activeTeamObj.name}: Operational Shifts & Leaves Breakdown`}
             </span>
             <span className="text-[10px] font-bold text-slate-500 dark:text-[#9AA9BB]">
               Active Rows Only ({activeTable1Shifts.length + activeTable1Leaves.length} categories)
@@ -260,7 +223,6 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
                   </tr>
                 ))}
 
-
                 {/* 2. Leaves & Off (Only active with non-zero month count) */}
                 {activeTable1Leaves.map((leaveLabel) => (
                   <tr
@@ -309,91 +271,6 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
                     </td>
                   ))}
                 </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* ==========================================================================
-            TABLE 2: INFOPIP SHIFTS (Only Active Shifts with Real Data)
-            ========================================================================== */}
-        <div className="border border-slate-200 dark:border-[#293446] rounded-xl overflow-hidden bg-white dark:bg-[#171E2B] shadow-2xs">
-          <div className="px-3 py-1.5 bg-slate-100 dark:bg-[#121722] border-b border-slate-200 dark:border-[#293446] flex items-center justify-between">
-            <span className="text-[11px] font-black text-slate-800 dark:text-[#E8EDF5] uppercase tracking-wide">
-              Table 2: InfoPiP Shifts
-            </span>
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#9AA9BB]">
-              Active Rows Only ({activeTable2Shifts.length} shifts)
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-center border-collapse">
-              <thead>
-                <tr className="bg-slate-100 dark:bg-[#121722] text-slate-700 dark:text-[#9AA9BB] border-b border-slate-200 dark:border-[#293446] h-[26px]">
-                  <th className="px-3 py-1 text-left text-[11px] font-black uppercase sticky left-0 bg-slate-100 dark:bg-[#121722] z-20 min-w-[130px] shadow-xs">
-                    InfoPiP Shifts
-                  </th>
-                  {dates.map((d) => (
-                    <th
-                      key={`t2-date-${d.date}`}
-                      className="px-1.5 py-1 text-[10.5px] font-black min-w-[50px] font-mono"
-                    >
-                      {d.date}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100 dark:divide-[#182033]/60">
-                {activeTable2Shifts.map((shiftLabel) => (
-                  <tr
-                    key={`t2-shift-${shiftLabel}`}
-                    className="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition"
-                  >
-                    <td className="px-3 py-1 text-left font-mono font-bold sticky left-0 bg-white dark:bg-[#171E2B] z-10 text-slate-800 dark:text-slate-200 text-[10.5px]">
-                      <span
-                        className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${getStatusStyle(
-                          shiftLabel.replace(':00:00', ':00'),
-                          isDarkMode
-                        )}`}
-                      >
-                        {shiftLabel}
-                      </span>
-                    </td>
-                    {table2Data.map((d) => {
-                      const count = d.counts[shiftLabel] || 0;
-                      return (
-                        <td
-                          key={`t2-val-${shiftLabel}-${d.date}`}
-                          className={`px-1.5 py-1 font-mono text-[10.5px] ${
-                            count === 0
-                              ? 'text-slate-400/80 dark:text-slate-600 font-normal'
-                              : 'font-black text-slate-900 dark:text-slate-100'
-                          }`}
-                        >
-                          {count}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-
-                {/* Scheduled Agents Total Row for InfoPiP (Always rendered) */}
-                <tr className="bg-cyan-50/80 dark:bg-[#0c182a] font-black border-t-2 border-cyan-300 dark:border-cyan-800/60">
-                  <td className="px-3 py-1.5 text-left text-cyan-950 dark:text-cyan-200 sticky left-0 bg-cyan-50 dark:bg-[#0c182a] z-10 text-[11px] font-black uppercase tracking-tight">
-                    Scheduled Agents
-                  </td>
-                  {table2Data.map((d) => (
-                    <td
-                      key={`t2-total-${d.date}`}
-                      className="px-1.5 py-1.5 font-mono text-cyan-950 dark:text-cyan-200 font-black text-[11px]"
-                    >
-                      {d.scheduledAgents}
-                    </td>
-                  ))}
-                </tr>
-
               </tbody>
             </table>
           </div>

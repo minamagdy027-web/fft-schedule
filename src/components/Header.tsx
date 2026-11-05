@@ -8,12 +8,15 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import { ViewMode } from '../types/roster';
+import { TeamId, ViewMode } from '../types/roster';
+import { TEAMS } from '../utils/rosterUtils';
 
 interface HeaderProps {
   tabs: string[];
   activeTab: string;
   onSelectTab: (tab: string) => void;
+  activeTeam: TeamId;
+  onSelectTeam: (teamId: TeamId) => void;
   viewMode: ViewMode;
   onSelectViewMode: (mode: ViewMode) => void;
   onRefresh: () => void;
@@ -26,6 +29,8 @@ export const Header: React.FC<HeaderProps> = ({
   tabs,
   activeTab,
   onSelectTab,
+  activeTeam,
+  onSelectTeam,
   viewMode,
   onSelectViewMode,
   onRefresh,
@@ -33,10 +38,15 @@ export const Header: React.FC<HeaderProps> = ({
   isDarkMode,
   onToggleDarkMode,
 }) => {
+  const activeTeamObj = TEAMS.find((t) => t.id === activeTeam) || TEAMS[0];
+
+  // Extract display month cleanly (e.g. "Nov-26 (1)" -> "Nov-26")
+  const currentMonthDisplay = activeTab.split(' ')[0] || 'Nov-26';
+
   return (
     <header className="bg-white dark:bg-[#171E2B] border-b border-slate-200 dark:border-[#293446] px-4 py-2 shrink-0 z-40 shadow-xs transition-colors duration-150">
       <div className="max-w-[99%] mx-auto flex flex-wrap items-center justify-between gap-3">
-        {/* Title & Brand (Creative Executive Badge) */}
+        {/* Title & Brand (Reflects current team dynamically) */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-linear-to-br from-indigo-600 to-indigo-700 dark:from-sky-500 dark:to-indigo-600 text-white shadow-xs flex items-center justify-center shrink-0">
@@ -47,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
                 FFT SCHEDULE
               </h1>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold tracking-wide mt-0.5">
-                FFT Operation Roster
+                {activeTeamObj.name} • Operation Roster
               </p>
             </div>
           </div>
@@ -65,33 +75,25 @@ export const Header: React.FC<HeaderProps> = ({
           <span>You must always check your Genesys app for your latest updated schedule</span>
         </div>
 
-        {/* Controls: Refresh, Month, View Switcher & Dark Mode (Symmetrical 32px / h-8 Height) */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Controls: Refresh, Month, View Switcher & Theme */}
+        <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
           {/* Live Instant Refresh Button */}
           <button
             onClick={onRefresh}
             disabled={isRefreshing}
             className="flex items-center gap-1.5 px-3 h-8 rounded-lg bg-white dark:bg-[#1C2533] hover:bg-slate-50 dark:hover:bg-[#232E40] text-slate-800 dark:text-[#E8EDF5] border border-slate-200 dark:border-[#293446] text-xs font-bold transition active:scale-95 shadow-2xs cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-            title="Pull live changes from Google Sheet immediately"
+            title={`Refresh ${activeTeamObj.name} data from Google Sheet`}
           >
             <RefreshCw className={`w-3.5 h-3.5 text-indigo-600 dark:text-sky-400 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>{isRefreshing ? 'Syncing...' : 'Refresh Sync'}</span>
           </button>
 
-          {/* Month Selector */}
+          {/* Month Indicator */}
           <div className="flex items-center bg-slate-50 dark:bg-[#1C2533] rounded-lg px-2.5 h-8 border border-slate-200 dark:border-[#293446] text-xs">
             <span className="text-[10px] font-black text-slate-400 dark:text-slate-400 mr-1.5 uppercase">Month:</span>
-            <select
-              value={activeTab}
-              onChange={(e) => onSelectTab(e.target.value)}
-              className="bg-transparent font-black text-slate-800 dark:text-white outline-none cursor-pointer text-xs"
-            >
-              {tabs.map((t) => (
-                <option key={t} value={t} className="bg-white dark:bg-[#171E2B] text-slate-900 dark:text-white">
-                  {t}
-                </option>
-              ))}
-            </select>
+            <span className="font-black text-slate-800 dark:text-white text-xs font-mono">
+              {currentMonthDisplay}
+            </span>
           </div>
 
           {/* Mode Switcher Tabs */}
