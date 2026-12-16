@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Agent, DateColumn } from '../types/roster';
-import { getStatusStyle, formatThreeNames } from '../utils/rosterUtils';
+import { getStatusStyle, formatFirstAndLastName } from '../utils/rosterUtils';
 import { UserCheck, ArrowUpDown, Copy, Check, User } from 'lucide-react';
 
 interface RosterTableProps {
@@ -13,8 +13,8 @@ interface RosterTableProps {
   isDarkMode?: boolean;
 }
 
-const ROW_HEIGHT = 38;
-const OVERSCAN = 8;
+const ROW_HEIGHT = 32;
+const OVERSCAN = 14;
 
 interface AgentRowProps {
   agent: Agent;
@@ -25,13 +25,13 @@ interface AgentRowProps {
   onToggleAgentSwap: (sfId: string) => void;
   onSelectAgent: (agent: Agent) => void;
   isDarkMode: boolean;
-  dates: DateColumn[];
 }
 
 /**
- * Memoized Agent Row:
- * Ensures only rows with changed props re-render, eliminating scroll overhead.
- * All cell contents are strictly symmetrical (26px height containers inside 38px rows).
+ * Calm, Unified Memoized Agent Row:
+ * - Clean 32px row height, 62px day cells, 22px Mint Leaf tiles.
+ * - Whisper-quiet OFF state lets working shifts & leaves read effortlessly.
+ * - Consistent hairline borders and zero visual noise across every cell.
  */
 const AgentRow = React.memo<AgentRowProps>(({
   agent,
@@ -42,31 +42,26 @@ const AgentRow = React.memo<AgentRowProps>(({
   onToggleAgentSwap,
   onSelectAgent,
   isDarkMode,
-  dates,
 }) => {
-  const displayName = formatThreeNames(agent.name);
+  const displayName = formatFirstAndLastName(agent.name);
   const isFirstRow = rowIdx === 0;
 
   return (
     <tr
-      className={`h-[38px] max-h-[38px] align-middle group ${
+      className={`roster-row h-[32px] max-h-[32px] align-middle group ${
         isSelectedForSwap
-          ? 'bg-indigo-50/50 dark:bg-indigo-950/40 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/60'
-          : rowIdx % 2 === 1
-          ? 'bg-slate-50/40 dark:bg-[#1A2231]/40 hover:bg-slate-100/60 dark:hover:bg-[#202B3D]/70'
-          : 'bg-white dark:bg-[#171E2B] hover:bg-slate-100/60 dark:hover:bg-[#202B3D]/70'
+          ? 'bg-[#F0F9FF] dark:bg-[#0C253D]/45'
+          : 'bg-white dark:bg-[#0F1624]'
       }`}
     >
-      {/* Sticky Column 1: SF ID (Symmetrical 104px, 26px container) */}
+      {/* Sticky Column 1: SF ID (92px) */}
       <td
-        className={`sticky-sfid px-1.5 py-1 ${
-          isSelectedForSwap
-            ? 'bg-indigo-50/90 dark:bg-indigo-950/90'
-            : 'group-hover:bg-slate-100/80 dark:group-hover:bg-[#202B3D]/80'
-        } ${isFirstRow ? 'pt-1.5' : ''}`}
+        className={`sticky-sfid px-1.5 py-[4px] ${
+          isSelectedForSwap ? 'bg-[#F0F9FF] dark:bg-[#0C253D]' : ''
+        } ${isFirstRow ? 'pt-[5px]' : ''}`}
       >
-        <div className="flex items-center justify-between gap-1 w-full h-[26px]">
-          <span className="font-bold tracking-tight text-[11.5px] text-slate-900 dark:text-[#E8EDF5] select-all">
+        <div className="flex items-center justify-between gap-0.5 w-full h-[22px]">
+          <span className="font-mono font-semibold tracking-tight text-[10.5px] text-[#475569] dark:text-[#CBD5E1] select-all">
             {agent.sfId}
           </span>
 
@@ -76,17 +71,17 @@ const AgentRow = React.memo<AgentRowProps>(({
                 e.stopPropagation();
                 onCopySfId(agent.sfId);
               }}
-              className={`w-[22px] h-[22px] flex items-center justify-center rounded-[5px] transition cursor-pointer ${
+              className={`w-[18px] h-[18px] flex items-center justify-center rounded-tl-[5px] rounded-br-[5px] rounded-tr-[2px] rounded-bl-[2px] transition-colors cursor-pointer ${
                 isCopied
-                  ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/80'
-                  : 'text-slate-400 hover:text-indigo-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-[#232E40]'
+                  ? 'text-[#0284C7] dark:text-[#38BDF8] bg-[#F0F9FF] dark:bg-[#0C253D]'
+                  : 'text-[#94A3B8] hover:text-[#0284C7] dark:hover:text-[#38BDF8] hover:bg-[#F8FAFC] dark:hover:bg-[#141D2E]'
               }`}
               title={isCopied ? 'Copied SF ID!' : `Copy SF ID ${agent.sfId}`}
             >
               {isCopied ? (
-                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                <Check className="w-2.5 h-2.5 text-[#0284C7] dark:text-[#38BDF8]" />
               ) : (
-                <Copy className="w-3 h-3 opacity-70 group-hover:opacity-100" />
+                <Copy className="w-2.5 h-2.5 opacity-50 group-hover:opacity-100" />
               )}
             </button>
 
@@ -95,74 +90,72 @@ const AgentRow = React.memo<AgentRowProps>(({
                 e.stopPropagation();
                 onToggleAgentSwap(agent.sfId);
               }}
-              className={`w-[22px] h-[22px] flex items-center justify-center rounded-[5px] transition cursor-pointer ${
+              className={`w-[18px] h-[18px] flex items-center justify-center rounded-tl-[5px] rounded-br-[5px] rounded-tr-[2px] rounded-bl-[2px] transition-colors cursor-pointer ${
                 isSelectedForSwap
-                  ? 'text-indigo-600 dark:text-sky-400 hover:text-indigo-800'
-                  : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-indigo-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-[#232E40]'
+                  ? 'text-[#0284C7] dark:text-[#7DD3FC] bg-[#E0F2FE] dark:bg-[#0C253D]'
+                  : 'opacity-0 group-hover:opacity-100 text-[#94A3B8] hover:text-[#0284C7] dark:hover:text-[#38BDF8] hover:bg-[#F8FAFC] dark:hover:bg-[#141D2E]'
               }`}
               title={isSelectedForSwap ? 'Remove from swap compare' : 'Add to swap compare'}
             >
-              <ArrowUpDown className="w-3 h-3" />
+              <ArrowUpDown className="w-2.5 h-2.5" />
             </button>
           </div>
         </div>
       </td>
 
-      {/* Sticky Column 2: Full Name (Symmetrical 196px, 26px container) */}
+      {/* Sticky Column 2: Full Name — First + Last Name only (148px) */}
       <td
-        className={`sticky-name px-2 py-1 font-bold text-slate-900 dark:text-[#E8EDF5] ${
+        className={`sticky-name px-2 py-[4px] text-[#0F172A] dark:text-[#F1F5F9] ${
           isSelectedForSwap
-            ? 'bg-indigo-50/90 dark:bg-indigo-950/90 text-indigo-900 dark:text-indigo-200 font-black'
-            : 'group-hover:bg-slate-100/80 dark:group-hover:bg-[#202B3D]/80'
-        } ${isFirstRow ? 'pt-1.5' : ''}`}
+            ? 'bg-[#F0F9FF] dark:bg-[#0C253D] text-[#0369A1] dark:text-[#BAE6FD]'
+            : ''
+        } ${isFirstRow ? 'pt-[5px]' : ''}`}
         title={agent.name}
       >
-        <div className="flex items-center justify-between gap-1 w-full h-[26px] overflow-hidden">
-          <span className="truncate text-[11.5px] font-bold text-slate-900 dark:text-[#E8EDF5] leading-tight">
+        <div className="flex items-center justify-between gap-1 w-full h-[22px] overflow-hidden">
+          <span className="truncate text-[11.5px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0284C7] dark:group-hover:text-[#7DD3FC] leading-tight transition-colors">
             {displayName}
           </span>
           {isSelectedForSwap && (
-            <span className="text-[8px] px-1 py-0.5 bg-indigo-200/90 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200 rounded font-black shrink-0">
+            <span className="text-[8.5px] px-1 py-0.5 bg-[#0284C7] dark:bg-[#0369A1] text-white rounded-tl-[5px] rounded-br-[5px] rounded-tr-[2px] rounded-bl-[2px] font-semibold shrink-0 leading-none">
               Swap
             </span>
           )}
         </div>
       </td>
 
-      {/* Sticky Column 3: Profile Button (Symmetrical 66px, exactly 26px height matching shift badges) */}
+      {/* Sticky Column 3: Quiet Profile Trigger (56px, Mint Leaf contour) */}
       <td
-        className={`sticky-profile px-1 py-1 text-center ${
-          isSelectedForSwap
-            ? 'bg-indigo-50/90 dark:bg-indigo-950/90'
-            : 'group-hover:bg-slate-100/80 dark:group-hover:bg-[#202B3D]/80'
-        } ${isFirstRow ? 'pt-1.5' : ''}`}
+        className={`sticky-profile px-1 py-[4px] text-center ${
+          isSelectedForSwap ? 'bg-[#F0F9FF] dark:bg-[#0C253D]' : ''
+        } ${isFirstRow ? 'pt-[5px]' : ''}`}
       >
         <button
           onClick={(e) => {
             e.stopPropagation();
             onSelectAgent(agent);
           }}
-          className="inline-flex items-center justify-center gap-1 w-full h-[26px] px-1 rounded-[6px] text-[9.5px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-[#1F2B3E] dark:hover:bg-[#283850] text-slate-800 dark:text-[#E8EDF5] border border-slate-300 dark:border-[#293446] shadow-2xs cursor-pointer active:scale-95"
+          className="inline-flex items-center justify-center gap-1 w-full h-[22px] px-1 rounded-tl-[7px] rounded-br-[7px] rounded-tr-[2px] rounded-bl-[2px] text-[9.5px] font-medium bg-[#F8FAFC] hover:bg-[#F0F9FF] dark:bg-[#141D2E] dark:hover:bg-[#0C253D] text-[#64748B] hover:text-[#0284C7] dark:text-[#94A3B8] dark:hover:text-[#7DD3FC] border border-[#E2E8F0] hover:border-[#BAE6FD] dark:border-[#1E293B] dark:hover:border-[#0284C7]/50 transition-colors cursor-pointer active:scale-[0.97]"
           title={`View monthly calendar for ${agent.name}`}
         >
-          <User className="w-2.5 h-2.5 shrink-0 text-indigo-600 dark:text-sky-400" />
-          <span>Profile</span>
+          <User className="w-2.5 h-2.5 shrink-0 text-[#0284C7] dark:text-[#38BDF8]" />
+          <span>View</span>
         </button>
       </td>
 
-      {/* Shift Cells: Symmetrical 72px width, 26px height, 6px radius, no vertical grid lines */}
+      {/* Shift, OFF & Leave Cells */}
       {agent.schedule.map((s, idx) => {
         const isSaturday = s.day.toLowerCase().includes('sat');
 
         return (
           <React.Fragment key={`cell-frag-${agent.sfId}-${s.date}-${idx}`}>
             <td
-              className={`w-[72px] min-w-[72px] max-w-[72px] p-1 text-center align-middle select-none border-b border-slate-100 dark:border-[#212A3A] border-r-0 ${
-                isFirstRow ? 'pt-1.5' : ''
+              className={`w-[62px] min-w-[62px] max-w-[62px] px-[4px] py-[4px] text-center align-middle select-none border-b border-[#F1F5F9] dark:border-[#162030] border-r-0 ${
+                isFirstRow ? 'pt-[5px]' : ''
               }`}
             >
               <div
-                className={`w-full h-[26px] flex items-center justify-center text-center px-0.5 rounded-[6px] text-[12px] font-bold leading-none select-none tracking-tight transition-all duration-150 hover:brightness-110 hover:scale-[1.02] cursor-pointer ${getStatusStyle(
+                className={`w-full h-[22px] flex items-center justify-center text-center px-0.5 font-mono text-[10.5px] tracking-normal leading-none select-none transition-colors duration-150 ${getStatusStyle(
                   s.status,
                   isDarkMode
                 )}`}
@@ -171,7 +164,7 @@ const AgentRow = React.memo<AgentRowProps>(({
               </div>
             </td>
             {isSaturday && (
-              <td className="w-3 min-w-[12px] max-w-[12px] bg-transparent border-b border-slate-100 dark:border-[#212A3A] border-r-0 select-none p-0"></td>
+              <td className="w-1.5 min-w-[6px] max-w-[6px] bg-white dark:bg-[#0F1624] border-b border-[#F1F5F9] dark:border-[#162030] border-r-0 select-none p-0"></td>
             )}
           </React.Fragment>
         );
@@ -182,7 +175,7 @@ const AgentRow = React.memo<AgentRowProps>(({
 
 AgentRow.displayName = 'AgentRow';
 
-export const RosterTable: React.FC<RosterTableProps> = ({
+export const RosterTable: React.FC<RosterTableProps> = React.memo(({
   dates,
   agents,
   selectedAgentIds,
@@ -193,72 +186,109 @@ export const RosterTable: React.FC<RosterTableProps> = ({
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [containerHeight, setContainerHeight] = useState(650);
+  const rafRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
-  // ResizeObserver for dynamic viewport height
+  const [windowRange, setWindowRange] = useState<{ start: number; end: number }>({
+    start: 0,
+    end: 36,
+  });
+
+  const recomputeWindow = useCallback(
+    (scrollTopVal: number, clientHeightVal: number) => {
+      const start = Math.max(0, Math.floor(scrollTopVal / ROW_HEIGHT) - OVERSCAN);
+      const end = Math.min(
+        agents.length,
+        Math.ceil((scrollTopVal + clientHeightVal) / ROW_HEIGHT) + OVERSCAN
+      );
+      setWindowRange((prev) =>
+        prev.start === start && prev.end === end ? prev : { start, end }
+      );
+    },
+    [agents.length]
+  );
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const updateHeight = () => {
-      setContainerHeight(container.clientHeight || 650);
+    const update = () => {
+      const clientH = container.clientHeight || 650;
+      const maxScrollTop = Math.max(0, agents.length * ROW_HEIGHT - clientH + 48);
+      if (container.scrollTop > maxScrollTop) {
+        container.scrollTop = maxScrollTop;
+      }
+      recomputeWindow(container.scrollTop, clientH);
     };
 
-    updateHeight();
-    const ro = new ResizeObserver(updateHeight);
+    update();
+    const ro = new ResizeObserver(update);
     ro.observe(container);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, [recomputeWindow, agents.length]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
   }, []);
 
-  // Optimized smooth scroll handler
-  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    setScrollTop(e.currentTarget.scrollTop);
-  }, []);
+  const handleScroll = useCallback(() => {
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const container = containerRef.current;
+      if (!container) return;
+      recomputeWindow(container.scrollTop, container.clientHeight || 650);
+    });
+  }, [recomputeWindow]);
 
   const handleCopySfId = useCallback((sfId: string) => {
     navigator.clipboard.writeText(sfId);
     setCopiedId(sfId);
-    setTimeout(() => setCopiedId(null), 1500);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1500);
   }, []);
 
-  // Calculate Saturday count for colSpan calculation
   const saturdayCount = useMemo(
     () => dates.filter((d) => d.day.toLowerCase().includes('sat')).length,
     [dates]
   );
   const totalColumnCount = 3 + dates.length + saturdayCount;
 
-  // Windowing calculation: only render rows within visible window + overscan
-  const { startIndex, endIndex, topSpacerHeight, bottomSpacerHeight, visibleAgents } = useMemo(() => {
-    const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-    const end = Math.min(agents.length, Math.ceil((scrollTop + containerHeight) / ROW_HEIGHT) + OVERSCAN);
-    const topSpacer = start * ROW_HEIGHT;
-    const bottomSpacer = Math.max(0, (agents.length - end) * ROW_HEIGHT);
-    const slice = agents.slice(start, end);
-
-    return {
-      startIndex: start,
-      endIndex: end,
-      topSpacerHeight: topSpacer,
-      bottomSpacerHeight: bottomSpacer,
-      visibleAgents: slice,
-    };
-  }, [agents, scrollTop, containerHeight]);
+  const endIndex = Math.min(windowRange.end, agents.length);
+  const startIndex = Math.min(windowRange.start, Math.max(0, endIndex - 1));
+  const topSpacerHeight = startIndex * ROW_HEIGHT;
+  const bottomSpacerHeight = Math.max(0, (agents.length - endIndex) * ROW_HEIGHT);
+  const visibleAgents = useMemo(
+    () => agents.slice(startIndex, endIndex),
+    [agents, startIndex, endIndex]
+  );
 
   if (agents.length === 0) {
     return (
-      <div className="flex-1 bg-white dark:bg-[#171E2B] rounded-xl border border-slate-200 dark:border-[#293446] shadow-xs flex flex-col items-center justify-center p-8 text-center transition-colors">
-        <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-sky-950/70 border border-indigo-100 dark:border-sky-800 flex items-center justify-center text-indigo-600 dark:text-sky-400 mb-3">
-          <UserCheck className="w-6 h-6" />
+      <div className="flex-1 bg-white dark:bg-[#0F1624] rounded-tl-[12px] rounded-br-[12px] rounded-tr-[4px] rounded-bl-[4px] border border-[#E2E8F0] dark:border-[#1E293B] flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-9 h-9 rounded-tl-[10px] rounded-br-[10px] rounded-tr-[3px] rounded-bl-[3px] bg-[#F0F9FF] dark:bg-[#0C253D] border border-[#BAE6FD] dark:border-[#0284C7]/50 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8] mb-2.5">
+          <UserCheck className="w-4 h-4" />
         </div>
-        <h3 className="text-base font-bold text-slate-900 dark:text-[#E8EDF5] mb-1">No agents found</h3>
-        <p className="text-xs text-slate-500 dark:text-[#9AA9BB] max-w-sm mb-4">
+        <h3 className="font-display text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] mb-1">
+          No agents found
+        </h3>
+        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] max-w-sm mb-3">
           No agent records match the current search query or off-days filter.
         </p>
         <button
           onClick={onClearFilters}
-          className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-600 text-white text-xs font-bold rounded-lg transition shadow-xs cursor-pointer active:scale-95"
+          className="px-3.5 py-1.5 bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11px] font-semibold rounded-tl-[7px] rounded-br-[7px] rounded-tr-[2px] rounded-bl-[2px] transition-colors cursor-pointer active:scale-[0.98]"
         >
           Reset All Filters
         </button>
@@ -267,24 +297,25 @@ export const RosterTable: React.FC<RosterTableProps> = ({
   }
 
   return (
-    <div className="flex-1 bg-white dark:bg-[#171E2B] rounded-xl border border-slate-200 dark:border-[#293446] shadow-xs overflow-hidden flex flex-col transition-colors duration-200">
+    <div className="flex-1 bg-white dark:bg-[#0F1624] rounded-tl-[14px] rounded-br-[14px] rounded-tr-[4px] rounded-bl-[4px] border border-[#E2E8F0] dark:border-[#1E293B] overflow-hidden flex flex-col">
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-auto will-change-scroll"
+        className="flex-1 overflow-auto overscroll-contain"
+        style={{ willChange: 'scroll-position' }}
       >
-        <table className="w-max min-w-full text-left text-xs table-fixed">
+        <table className="w-max min-w-full text-left text-[11px] table-fixed">
           <thead>
-            {/* Header Row 1: Week Structure & Day Names (Height: 26px, Top: 0) */}
-            <tr className="sticky top-0 z-20 h-[26px]">
-              <th className="th-corner-sfid px-2 py-0 text-slate-700 dark:text-slate-300 font-extrabold uppercase text-[9.5px] tracking-wider select-none leading-[26px]">
+            {/* Header Row 1: Day Names (Height: 22px, Top: 0) */}
+            <tr className="sticky top-0 z-20 h-[22px]">
+              <th className="th-corner-sfid px-1.5 py-0 text-[#64748B] dark:text-[#94A3B8] font-semibold text-[9.5px] tracking-wide select-none leading-[22px]">
                 FFT
               </th>
-              <th className="th-corner-name px-2.5 py-0 text-slate-700 dark:text-slate-300 font-extrabold uppercase text-[9.5px] tracking-wider select-none leading-[26px]">
-                OPERATION ROSTER
+              <th className="th-corner-name px-2 py-0 text-[#64748B] dark:text-[#94A3B8] font-semibold text-[9.5px] tracking-wide select-none leading-[22px]">
+                Operation Roster
               </th>
-              <th className="th-corner-profile px-1 py-0 text-slate-700 dark:text-slate-300 font-extrabold uppercase text-[9.5px] text-center tracking-wider select-none leading-[26px]">
-                PROFILE
+              <th className="th-corner-profile px-1 py-0 text-[#64748B] dark:text-[#94A3B8] font-semibold text-[9.5px] text-center tracking-wide select-none leading-[22px]">
+                Profile
               </th>
               {dates.map((d, i) => {
                 const isSunday = d.day.toLowerCase().includes('sun');
@@ -293,18 +324,18 @@ export const RosterTable: React.FC<RosterTableProps> = ({
                 return (
                   <React.Fragment key={`day-frag-${d.colIndex}-${d.date}`}>
                     <th
-                      className={`w-[72px] min-w-[72px] max-w-[72px] text-center font-extrabold px-1 py-0 text-[10px] uppercase select-none border-b border-slate-300 dark:border-[#293446] border-r-0 leading-[26px] ${
+                      className={`w-[62px] min-w-[62px] max-w-[62px] text-center font-semibold px-0.5 py-0 text-[9.5px] tracking-wide select-none border-b border-[#E2E8F0] dark:border-[#1E293B] border-r-0 leading-[22px] ${
                         isSunday
-                          ? 'bg-[#FEF3C7] dark:bg-[#2A1E0E] text-amber-900 dark:text-amber-200'
-                          : 'bg-[#F1F5F9] dark:bg-[#171E2B] text-slate-700 dark:text-slate-300'
+                          ? 'bg-[#F0F7FF] dark:bg-[#102036] text-[#0284C7] dark:text-[#7DD3FC]'
+                          : 'bg-[#F8FAFC] dark:bg-[#0B111D] text-[#64748B] dark:text-[#94A3B8]'
                       }`}
                       title={`${d.day} (Day ${i + 1})`}
                     >
-                      {d.day.substring(0, 3)}
+                      {d.day.substring(0, 3).toUpperCase()}
                     </th>
                     {isSaturday && (
                       <th
-                        className="w-3 min-w-[12px] max-w-[12px] bg-[#F1F5F9] dark:bg-[#171E2B] border-b border-slate-300 dark:border-[#293446] border-r-0 select-none p-0"
+                        className="w-1.5 min-w-[6px] max-w-[6px] bg-[#F8FAFC] dark:bg-[#0B111D] border-b border-[#E2E8F0] dark:border-[#1E293B] border-r-0 select-none p-0"
                         title="Week separation"
                       ></th>
                     )}
@@ -313,15 +344,15 @@ export const RosterTable: React.FC<RosterTableProps> = ({
               })}
             </tr>
 
-            {/* Header Row 2: Symmetrical Date Numbers (Height: 26px, Top: 26px) */}
-            <tr className="sticky top-[26px] z-20 h-[26px]">
-              <th className="th-sub-sfid px-2 py-0 text-slate-900 dark:text-[#E8EDF5] font-black text-[10px] select-none leading-[26px]">
+            {/* Header Row 2: Date Numbers (Height: 22px, Top: 22px) */}
+            <tr className="sticky top-[22px] z-20 h-[22px]">
+              <th className="th-sub-sfid px-1.5 py-0 text-[#0F172A] dark:text-[#F8FAFC] font-bold text-[10px] select-none leading-[22px]">
                 SF ID
               </th>
-              <th className="th-sub-name px-2.5 py-0 text-slate-900 dark:text-[#E8EDF5] font-black text-[10px] select-none leading-[26px]">
+              <th className="th-sub-name px-2 py-0 text-[#0F172A] dark:text-[#F8FAFC] font-bold text-[10px] select-none leading-[22px]">
                 Full Name
               </th>
-              <th className="th-sub-profile px-1 py-0 text-slate-900 dark:text-[#E8EDF5] font-black text-[9.5px] text-center select-none leading-[26px]">
+              <th className="th-sub-profile px-1 py-0 text-[#0F172A] dark:text-[#F8FAFC] font-bold text-[10px] text-center select-none leading-[22px]">
                 View
               </th>
               {dates.map((d) => {
@@ -331,16 +362,16 @@ export const RosterTable: React.FC<RosterTableProps> = ({
                 return (
                   <React.Fragment key={`date-frag-${d.colIndex}-${d.date}`}>
                     <th
-                      className={`w-[72px] min-w-[72px] max-w-[72px] text-center font-bold px-1 py-0 border-b-2 border-slate-400 dark:border-[#334155] border-r-0 text-[10.5px] select-none leading-[26px] ${
+                      className={`w-[62px] min-w-[62px] max-w-[62px] text-center font-mono font-bold px-0.5 py-0 border-b border-[#E2E8F0] dark:border-[#1E293B] border-r-0 text-[10px] select-none leading-[22px] ${
                         isSunday
-                          ? 'bg-[#FDE68A] dark:bg-[#38260F] text-amber-950 dark:text-amber-100'
-                          : 'bg-[#FFFFFF] dark:bg-[#171E2B] text-slate-900 dark:text-white'
+                          ? 'bg-[#F0F7FF] dark:bg-[#102036] text-[#0284C7] dark:text-[#7DD3FC]'
+                          : 'bg-white dark:bg-[#0F1624] text-[#0F172A] dark:text-[#F8FAFC]'
                       }`}
                     >
                       <span>{d.date}</span>
                     </th>
                     {isSaturday && (
-                      <th className="w-3 min-w-[12px] max-w-[12px] bg-[#FFFFFF] dark:bg-[#171E2B] border-b-2 border-slate-400 dark:border-[#334155] border-r-0 select-none p-0"></th>
+                      <th className="w-1.5 min-w-[6px] max-w-[6px] bg-white dark:bg-[#0F1624] border-b border-[#E2E8F0] dark:border-[#1E293B] border-r-0 select-none p-0"></th>
                     )}
                   </React.Fragment>
                 );
@@ -349,14 +380,12 @@ export const RosterTable: React.FC<RosterTableProps> = ({
           </thead>
 
           <tbody className="divide-y-0">
-            {/* Top Spacer for Windowed Virtual Scrolling */}
             {topSpacerHeight > 0 && (
               <tr style={{ height: `${topSpacerHeight}px` }} aria-hidden="true">
                 <td colSpan={totalColumnCount} className="p-0 m-0 border-none bg-transparent pointer-events-none" />
               </tr>
             )}
 
-            {/* Windowed & Memoized Agent Rows */}
             {visibleAgents.map((agent, index) => {
               const actualRowIdx = startIndex + index;
               const isSelectedForSwap = selectedAgentIds.has(agent.sfId);
@@ -373,12 +402,10 @@ export const RosterTable: React.FC<RosterTableProps> = ({
                   onToggleAgentSwap={onToggleAgentSwap}
                   onSelectAgent={onSelectAgent}
                   isDarkMode={isDarkMode}
-                  dates={dates}
                 />
               );
             })}
 
-            {/* Bottom Spacer for Windowed Virtual Scrolling */}
             {bottomSpacerHeight > 0 && (
               <tr style={{ height: `${bottomSpacerHeight}px` }} aria-hidden="true">
                 <td colSpan={totalColumnCount} className="p-0 m-0 border-none bg-transparent pointer-events-none" />
@@ -389,4 +416,6 @@ export const RosterTable: React.FC<RosterTableProps> = ({
       </div>
     </div>
   );
-};
+});
+
+RosterTable.displayName = 'RosterTable';

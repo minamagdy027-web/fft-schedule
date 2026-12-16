@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Agent, RosterResponse, TeamId, ViewMode } from './types/roster';
 import { mockRosterData } from './data/mockRoster';
 import { DEFAULT_API_URL, findTodayDateString, getAgentOffPattern, getTabForTeam, getTeamFromTab } from './utils/rosterUtils';
@@ -15,21 +15,48 @@ import { StatisticsView } from './components/StatisticsView';
 import { AgentModal } from './components/AgentModal';
 import { useSecurityProtection } from './hooks/useSecurityProtection';
 
+const CACHE_KEY_PREFIX = 'fft_roster_cache_v1_';
+
+function readCachedRoster(tabKey: string): RosterResponse | null {
+  try {
+    const raw = localStorage.getItem(`${CACHE_KEY_PREFIX}${tabKey || 'default'}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RosterResponse;
+    if (parsed && Array.isArray(parsed.agents) && parsed.agents.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return null;
+}
+
+function writeCachedRoster(tabKey: string, payload: RosterResponse) {
+  try {
+    localStorage.setItem(`${CACHE_KEY_PREFIX}${tabKey || 'default'}`, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota error
+  }
+}
+
 export default function App() {
   useSecurityProtection();
 
   const [apiUrl] = useState<string>(DEFAULT_API_URL);
 
-  const [data, setData] = useState<RosterResponse>(mockRosterData);
-  const [activeTab, setActiveTab] = useState<string>(mockRosterData.activeTab);
-  const [activeTeam, setActiveTeam] = useState<TeamId>(() => getTeamFromTab(mockRosterData.activeTab));
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const initialCache = useMemo(() => readCachedRoster('default'), []);
+  const [data, setData] = useState<RosterResponse>(() => initialCache || mockRosterData);
+  const [activeTab, setActiveTab] = useState<string>(() => (initialCache || mockRosterData).activeTab);
+  const [activeTeam, setActiveTeam] = useState<TeamId>(() => getTeamFromTab((initialCache || mockRosterData).activeTab));
+  const [isLoading, setIsLoading] = useState<boolean>(() => !initialCache);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   const [viewMode, setViewMode] = useState<ViewMode>('roster');
   const [selectedAgentIds, setSelectedAgentIds] = useState<Set<string>>(new Set());
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [selectedLeaderDate, setSelectedLeaderDate] = useState<string>('1');
+  const [selectedLeaderDate, setSelectedLeaderDate] = useState<string>(() =>
+    findTodayDateString((initialCache || mockRosterData).dates)
+  );
   const [modalAgent, setModalAgent] = useState<Agent | null>(null);
 
   // Dark Mode State
@@ -57,15 +84,15 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  const handleToggleDarkMode = () => {
+  const handleToggleDarkMode = useCallback(() => {
     setIsDarkMode((prev) => !prev);
-  };
+  }, []);
 
   // Off Pattern & Days Filter States
   const [selectedOffPattern, setSelectedOffPattern] = useState<string>('ALL');
   const [selectedOffDays, setSelectedOffDays] = useState<Set<string>>(new Set());
 
-  const handleToggleOffDay = (day: string) => {
+  const handleToggleOffDay = useCallback((day: string) => {
     setSelectedOffPattern('ALL');
     setSelectedOffDays((prev) => {
       const next = new Set(prev);
@@ -73,22 +100,30 @@ export default function App() {
       else next.add(day);
       return next;
     });
-  };
+  }, []);
 
-  const handleSelectOffPattern = (pattern: string) => {
+  const handleSelectOffPattern = useCallback((pattern: string) => {
     setSelectedOffPattern(pattern);
     setSelectedOffDays(new Set());
-  };
+  }, []);
 
-  const handleClearOffFilter = () => {
+  const handleClearOffFilter = useCallback(() => {
     setSelectedOffPattern('ALL');
     setSelectedOffDays(new Set());
-  };
+  }, []);
 
   // Core Data Fetcher from Google Apps Script Web App
   const loadData = useCallback(
     async (tabName: string = '', isRefresh: boolean = false) => {
-      if (isRefresh) {
+      const targetTab = tabName || activeTab;
+      const cachedForTab = !isRefresh && targetTab ? readCachedRoster(targetTab) : null;
+
+      if (cachedForTab) {
+        setData(cachedForTab);
+        setSelectedLeaderDate(findTodayDateString(cachedForTab.dates));
+        setIsLoading(false);
+        setIsRefreshing(true);
+      } else if (isRefresh) {
         setIsRefreshing(true);
       } else {
         setIsLoading(true);
@@ -97,7 +132,6 @@ export default function App() {
       try {
         const uniqueKey = `live_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
         let url = apiUrl;
-        const targetTab = tabName || activeTab;
 
         if (targetTab && targetTab !== 'Loading...') {
           url += (url.includes('?') ? '&' : '?') + `tab=${encodeURIComponent(targetTab)}&nocache=${uniqueKey}`;
@@ -114,6 +148,7 @@ export default function App() {
 
         if (fetchedData && fetchedData.agents && Array.isArray(fetchedData.agents) && fetchedData.agents.length > 0) {
           setData(fetchedData);
+          const resolvedTab = fetchedData.activeTab || targetTab;
           if (fetchedData.activeTab) {
             setActiveTab(fetchedData.activeTab);
             setActiveTeam(getTeamFromTab(fetchedData.activeTab));
@@ -121,6 +156,8 @@ export default function App() {
           if (fetchedData.dates && fetchedData.dates.length > 0) {
             setSelectedLeaderDate(findTodayDateString(fetchedData.dates));
           }
+          if (resolvedTab) writeCachedRoster(resolvedTab, fetchedData);
+          if (!tabName) writeCachedRoster('default', fetchedData);
         } else {
           console.warn('Fetched data structure incomplete, using current data state');
         }
@@ -134,35 +171,35 @@ export default function App() {
     [apiUrl, activeTab]
   );
 
-  // Initial load
+  // Initial load (hydrates from cache immediately if present, then refreshes live)
   useEffect(() => {
-    loadData();
-    if (mockRosterData.dates && mockRosterData.dates.length > 0) {
-      setSelectedLeaderDate(findTodayDateString(mockRosterData.dates));
-    }
+    loadData('', Boolean(initialCache));
   }, []);
 
-  // Tab change
-  const handleSelectTab = (newTab: string) => {
-    setActiveTab(newTab);
-    setActiveTeam(getTeamFromTab(newTab));
-    loadData(newTab, false);
-  };
+  const handleSelectTab = useCallback(
+    (newTab: string) => {
+      setActiveTab(newTab);
+      setActiveTeam(getTeamFromTab(newTab));
+      loadData(newTab, false);
+    },
+    [loadData]
+  );
 
-  // Team change (creative switcher)
-  const handleSelectTeam = (teamId: TeamId) => {
-    setActiveTeam(teamId);
-    const targetTab = getTabForTeam(teamId, data.tabs);
-    setActiveTab(targetTab);
-    setSelectedAgentIds(new Set());
-    setSearchTerm('');
-    setSelectedOffPattern('ALL');
-    setSelectedOffDays(new Set());
-    loadData(targetTab, false);
-  };
+  const handleSelectTeam = useCallback(
+    (teamId: TeamId) => {
+      setActiveTeam(teamId);
+      const targetTab = getTabForTeam(teamId, data.tabs);
+      setActiveTab(targetTab);
+      setSelectedAgentIds(new Set());
+      setSearchTerm('');
+      setSelectedOffPattern('ALL');
+      setSelectedOffDays(new Set());
+      loadData(targetTab, false);
+    },
+    [data.tabs, loadData]
+  );
 
-  // Toggle agent in swap filter
-  const handleToggleAgent = (sfId: string) => {
+  const handleToggleAgent = useCallback((sfId: string) => {
     setSelectedAgentIds((prev) => {
       const next = new Set(prev);
       if (next.has(sfId)) {
@@ -172,57 +209,66 @@ export default function App() {
       }
       return next;
     });
-  };
+  }, []);
 
-  const handleClearSelectedAgents = () => {
+  const handleClearSelectedAgents = useCallback(() => {
     setSelectedAgentIds(new Set());
-  };
+  }, []);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setSelectedAgentIds(new Set());
     setSearchTerm('');
     setSelectedOffPattern('ALL');
     setSelectedOffDays(new Set());
-  };
+  }, []);
 
-  // Filter agents for display
-  const agentsToDisplay = data.agents.filter((a) => {
-    // 1. If agents selected in swap filter, restrict roster table to selected agents
-    if (selectedAgentIds.size > 0 && !selectedAgentIds.has(a.sfId)) {
-      return false;
-    }
+  const handleRefresh = useCallback(() => {
+    loadData(activeTab, true);
+  }, [loadData, activeTab]);
 
-    // 2. Search query filter (matches name or SFID)
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase().trim();
-      const matchName = a.name.toLowerCase().includes(q);
-      const matchId = a.sfId.toLowerCase().includes(q);
-      if (!matchName && !matchId) return false;
-    }
+  const handleCloseModal = useCallback(() => {
+    setModalAgent(null);
+  }, []);
 
-    // 3. Predefined Off Pattern filter (e.g. "Fri - Sat", "Sat - Sun", "Sun - Mon")
-    if (selectedOffPattern !== 'ALL') {
-      const { patternKey } = getAgentOffPattern(a);
-      if (patternKey !== selectedOffPattern) return false;
-    }
+  // Memoized filter for instant 0ms response during modal opens, theme flips, and scrolling
+  const agentsToDisplay = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    const hasSwapSelection = selectedAgentIds.size > 0;
+    const hasOffDays = selectedOffDays.size > 0;
 
-    // 4. Custom Off Days filter (must have status 'OFF' on all selected days)
-    if (selectedOffDays.size > 0) {
-      const offDaysInSchedule = new Set(
-        a.schedule
-          .filter((s) => (s.status || '').trim().toUpperCase() === 'OFF')
-          .map((s) => s.day)
-      );
-      for (const reqDay of selectedOffDays) {
-        if (!offDaysInSchedule.has(reqDay)) return false;
+    return data.agents.filter((a) => {
+      if (hasSwapSelection && !selectedAgentIds.has(a.sfId)) {
+        return false;
       }
-    }
 
-    return true;
-  });
+      if (q) {
+        const matchName = a.name.toLowerCase().includes(q);
+        const matchId = a.sfId.toLowerCase().includes(q);
+        if (!matchName && !matchId) return false;
+      }
+
+      if (selectedOffPattern !== 'ALL') {
+        const { patternKey } = getAgentOffPattern(a);
+        if (patternKey !== selectedOffPattern) return false;
+      }
+
+      if (hasOffDays) {
+        const offDaysInSchedule = new Set(
+          a.schedule
+            .filter((s) => (s.status || '').trim().toUpperCase() === 'OFF')
+            .map((s) => s.day)
+        );
+        for (const reqDay of selectedOffDays) {
+          if (!offDaysInSchedule.has(reqDay)) return false;
+        }
+      }
+
+      return true;
+    });
+  }, [data.agents, selectedAgentIds, searchTerm, selectedOffPattern, selectedOffDays]);
 
   return (
-    <div className="h-screen flex flex-col bg-[#F5F7FA] dark:bg-[#10141D] text-[#182338] dark:text-[#E8EDF5] overflow-hidden font-sans select-none transition-colors duration-200">
+    <div className="h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#090E1A] text-[#0F172A] dark:text-[#F1F5F9] overflow-hidden font-sans select-none">
 
       {/* 1. Header Bar with Mode & Dark Toggle */}
       <Header
@@ -233,7 +279,7 @@ export default function App() {
         onSelectTeam={handleSelectTeam}
         viewMode={viewMode}
         onSelectViewMode={setViewMode}
-        onRefresh={() => loadData(activeTab, true)}
+        onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
         isDarkMode={isDarkMode}
         onToggleDarkMode={handleToggleDarkMode}
@@ -261,22 +307,22 @@ export default function App() {
       />
 
       {/* 3. Main Workspace Area */}
-      <main className="flex-1 p-2 sm:p-3 overflow-hidden flex flex-col">
+      <main className="flex-1 p-1.5 sm:p-2 overflow-hidden flex flex-col">
         {isLoading ? (
-          <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 transition-colors">
-            <div className="w-9 h-9 border-3 border-indigo-600 dark:border-indigo-400 border-t-transparent rounded-full animate-spin mb-3"></div>
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
+          <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#0F1624] rounded-tl-[12px] rounded-br-[12px] rounded-tr-[4px] rounded-bl-[4px] border border-[#E2E8F0] dark:border-[#1E293B]">
+            <div className="w-6 h-6 border-2 border-[#0284C7] dark:border-[#38BDF8] border-t-transparent rounded-full animate-spin mb-2.5"></div>
+            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
               Loading FFT Schedule...
             </p>
           </div>
         ) : data.agents.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-8 text-center transition-colors">
-            <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold mb-3">
+          <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#0F1624] rounded-tl-[12px] rounded-br-[12px] rounded-tr-[4px] rounded-bl-[4px] border border-[#E2E8F0] dark:border-[#1E293B] p-6 text-center">
+            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-medium mb-2.5">
               Unable to reach Google Apps Script or no active agents found in tab &ldquo;{activeTab}&rdquo;.
             </p>
             <button
-              onClick={() => loadData(activeTab, true)}
-              className="px-3 py-1.5 bg-indigo-600 dark:bg-indigo-500 text-white rounded text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-xs"
+              onClick={handleRefresh}
+              className="px-3.5 py-1.5 bg-[#0284C7] dark:bg-[#0369A1] text-white rounded-tl-[7px] rounded-br-[7px] rounded-tr-[2px] rounded-bl-[2px] text-[11px] font-semibold hover:bg-[#0369A1] dark:hover:bg-[#0284C7] cursor-pointer transition-colors"
             >
               Retry Sync
             </button>
@@ -326,11 +372,10 @@ export default function App() {
       {modalAgent && (
         <AgentModal
           agent={modalAgent}
-          onClose={() => setModalAgent(null)}
+          onClose={handleCloseModal}
           isDarkMode={isDarkMode}
         />
       )}
     </div>
   );
 }
-

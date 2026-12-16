@@ -2,99 +2,92 @@ import { Agent, AgentStats, DateColumn, ShiftStatCount, TeamId, TeamOption } fro
 
 export const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzZ3kLxy4hoRqacbuZXWhlJipHBssAboaUngFi_zNBul-T0rGnBlaaNEDkVsZENTIaxIw/exec";
 
+const statusStyleCache = new Map<string, string>();
+
 /**
- * Comfortable, eye-friendly shift palette with high-luster glass transparent styling.
- * Square/clean rectangular containers with distinct hues for each shift in both dark and light modes.
+ * Crisp Mint Leaf Shift & Leave System (O(1) cached):
+ * - Matches the exact crisp shift, OFF, and leave color clarity & bold font from the reference
+ *   while preserving the sculpted Mint Leaf contour across every tile.
  */
 export function getStatusStyle(status: string, isDark: boolean = false): string {
   const s = String(status || '').trim().toUpperCase();
+  const cacheKey = `${isDark ? '1' : '0'}:${s}`;
+  const cached = statusStyleCache.get(cacheKey);
+  if (cached) return cached;
+
+  const leafShape = 'rounded-tl-[7px] rounded-br-[7px] rounded-tr-[2px] rounded-bl-[2px] border font-bold';
+  let result: string;
 
   if (isDark) {
-    // DARK MODE: CRISP TEXT WITH DEEP SATURATED CONTAINERS & BALANCED BORDERS
+    // DARK MODE: Crisp saturated jewel tones with bright high-contrast ink
     if (s === 'OFF' || s === '') {
-      return 'bg-[#1E293B] text-slate-200 border border-[#334155] font-bold';
+      result = `${leafShape} bg-[#182338] text-[#CBD5E1] border-[#2C3E5E]`;
+    } else if (s === '07:00' || s === '7:00') {
+      result = `${leafShape} bg-[#16427A] text-[#EFF6FF] border-[#3B82F6]/70`;
+    } else if (s === '08:00' || s === '8:00') {
+      result = `${leafShape} bg-[#065F46] text-[#ECFDF5] border-[#10B981]/75`;
+    } else if (s === '10:00') {
+      result = `${leafShape} bg-[#0F5E74] text-[#ECFEFF] border-[#06B6D4]/75`;
+    } else if (s === '12:00') {
+      result = `${leafShape} bg-[#3730A3] text-[#EEF2FF] border-[#6366F1]/75`;
+    } else if (s === '15:00') {
+      result = `${leafShape} bg-[#78350F] text-[#FEF3C7] border-[#D97706]/80`;
+    } else if (s === '22:00' || s === '23:00') {
+      result = `${leafShape} bg-[#7F1D3A] text-[#FFE4E6] border-[#FB7185]/70`;
+    } else if (s === '14:00' || s === '16:00' || s === '17:00') {
+      result = `${leafShape} bg-[#7C2D12] text-[#FFEDD5] border-[#FB923C]/75`;
+    } else if (s.includes('ANNUAL')) {
+      result = `${leafShape} bg-[#5B21B6] text-[#FAF5FF] border-[#A78BFA]/75`;
+    } else if (s.includes('CASUAL')) {
+      result = `${leafShape} bg-[#6B21A8] text-[#FAF5FF] border-[#C084FC]/75`;
+    } else if (s.includes('PH')) {
+      result = `${leafShape} bg-[#713F12] text-[#FEF9C3] border-[#FACC15]/75`;
+    } else if (s.includes('SICK')) {
+      result = `${leafShape} bg-[#1D4ED8] text-[#EFF6FF] border-[#60A5FA]/80`;
+    } else if (s.includes('UPL')) {
+      result = `${leafShape} bg-[#991B1B] text-[#FEF2F2] border-[#F87171]/75`;
+    } else if (s.includes('LEAVE')) {
+      result = `${leafShape} bg-[#6D28D9] text-[#F5F3FF] border-[#A78BFA]/75`;
+    } else {
+      result = `${leafShape} bg-[#1E293B] text-[#F1F5F9] border-[#475569]`;
     }
-    if (s === '07:00' || s === '7:00') {
-      return 'bg-[#1E3A8A] text-slate-100 border border-[#3B82F6] font-bold';
+  } else {
+    // WHITE MODE: Clean pastel fills with razor-sharp dark ink
+    if (s === 'OFF' || s === '') {
+      result = `${leafShape} bg-[#E5ECF4] text-[#334155] border-[#CBD5E1]`;
+    } else if (s === '07:00' || s === '7:00') {
+      result = `${leafShape} bg-[#BAE6FD] text-[#0C4A6E] border-[#7DD3FC]`;
+    } else if (s === '08:00' || s === '8:00') {
+      result = `${leafShape} bg-[#A7F3D0] text-[#064E3B] border-[#6EE7B7]`;
+    } else if (s === '10:00') {
+      result = `${leafShape} bg-[#A5F3FC] text-[#164E63] border-[#67E8F9]`;
+    } else if (s === '12:00') {
+      result = `${leafShape} bg-[#C7D2FE] text-[#1E1B4B] border-[#A5B4FC]`;
+    } else if (s === '15:00') {
+      result = `${leafShape} bg-[#FDE68A] text-[#451A03] border-[#FCD34D]`;
+    } else if (s === '22:00' || s === '23:00') {
+      result = `${leafShape} bg-[#FECDD3] text-[#881337] border-[#FDA4AF]`;
+    } else if (s === '14:00' || s === '16:00' || s === '17:00') {
+      result = `${leafShape} bg-[#FED7AA] text-[#7C2D12] border-[#FDBA74]`;
+    } else if (s.includes('ANNUAL')) {
+      result = `${leafShape} bg-[#E9D5FF] text-[#3B0764] border-[#C084FC]`;
+    } else if (s.includes('CASUAL')) {
+      result = `${leafShape} bg-[#F3E8FF] text-[#581C87] border-[#D8B4FE]`;
+    } else if (s.includes('PH')) {
+      result = `${leafShape} bg-[#FEF08A] text-[#713F12] border-[#FDE047]`;
+    } else if (s.includes('SICK')) {
+      result = `${leafShape} bg-[#BFDBFE] text-[#1E3A8A] border-[#60A5FA]`;
+    } else if (s.includes('UPL')) {
+      result = `${leafShape} bg-[#FECACA] text-[#7F1D1D] border-[#FCA5A5]`;
+    } else if (s.includes('LEAVE')) {
+      result = `${leafShape} bg-[#DDD6FE] text-[#4C1D95] border-[#C4B5FD]`;
+    } else {
+      result = `${leafShape} bg-[#E0F2FE] text-[#0C4A6E] border-[#7DD3FC]`;
     }
-    if (s === '08:00' || s === '8:00') {
-      return 'bg-[#064E3B] text-slate-100 border border-[#10B981] font-bold';
-    }
-    if (s === '10:00') {
-      return 'bg-[#0C4A6E] text-slate-100 border border-[#0EA5E9] font-bold';
-    }
-    if (s === '12:00') {
-      return 'bg-[#312E81] text-slate-100 border border-[#6366F1] font-bold';
-    }
-    if (s === '15:00') {
-      return 'bg-[#78350F] text-slate-100 border border-[#F59E0B] font-bold';
-    }
-    if (s === '23:00') {
-      return 'bg-[#881337] text-slate-100 border border-[#F43F5E] font-bold';
-    }
-    if (s === '14:00' || s === '16:00' || s === '17:00') {
-      return 'bg-[#312E81] text-slate-100 border border-[#818CF8] font-bold';
-    }
-    if (s.includes('PH')) {
-      return 'bg-[#701A75] text-slate-100 border border-[#E879F9] font-bold';
-    }
-    if (s.includes('CASUAL')) {
-      return 'bg-[#581C87] text-slate-100 border border-[#A855F7] font-bold';
-    }
-    if (s.includes('SICK')) {
-      return 'bg-[#1E3A8A] text-slate-100 border border-[#3B82F6] font-bold';
-    }
-    if (s.includes('ANNUAL')) {
-      return 'bg-[#581C87] text-slate-100 border border-[#A855F7] font-bold';
-    }
-    if (s.includes('UPL')) {
-      return 'bg-[#7F1D1D] text-slate-100 border border-[#EF4444] font-bold';
-    }
-    return 'bg-[#1E293B] text-slate-200 border border-[#334155] font-bold';
   }
 
-  // WHITE MODE: SLATE-900 BOLD TEXT WITH DEEP SATURATED CONTAINERS & BALANCED BORDERS (SLIGHTLY SOFTER CONTRAST)
-  if (s === 'OFF' || s === '') {
-    return 'bg-[#E2E8F0] text-slate-800 border border-[#CBD5E1] font-bold';
-  }
-  if (s === '07:00' || s === '7:00') {
-    return 'bg-[#BFDBFE] text-slate-900 border border-[#3B82F6] font-bold';
-  }
-  if (s === '08:00' || s === '8:00') {
-    return 'bg-[#A7F3D0] text-slate-900 border border-[#10B981] font-bold';
-  }
-  if (s === '10:00') {
-    return 'bg-[#BAE6FD] text-slate-900 border border-[#0EA5E9] font-bold';
-  }
-  if (s === '12:00') {
-    return 'bg-[#C7D2FE] text-slate-900 border border-[#6366F1] font-bold';
-  }
-  if (s === '15:00') {
-    return 'bg-[#FDE68A] text-slate-900 border border-[#F59E0B] font-bold';
-  }
-  if (s === '23:00') {
-    return 'bg-[#FECDD3] text-slate-900 border border-[#F43F5E] font-bold';
-  }
-  if (s === '14:00' || s === '16:00' || s === '17:00') {
-    return 'bg-[#C7D2FE] text-slate-900 border border-[#6366F1] font-bold';
-  }
-  if (s.includes('PH')) {
-    return 'bg-[#FBCFE8] text-slate-900 border border-[#EC4899] font-bold';
-  }
-  if (s.includes('CASUAL')) {
-    return 'bg-[#E9D5FF] text-slate-900 border border-[#A855F7] font-bold';
-  }
-  if (s.includes('SICK')) {
-    return 'bg-[#BFDBFE] text-slate-900 border border-[#3B82F6] font-bold';
-  }
-  if (s.includes('ANNUAL')) {
-    return 'bg-[#E9D5FF] text-slate-900 border border-[#A855F7] font-bold';
-  }
-  if (s.includes('UPL')) {
-    return 'bg-[#FECACA] text-slate-900 border border-[#EF4444] font-bold';
-  }
-
-  return 'bg-[#E2E8F0] text-slate-800 border border-[#CBD5E1] font-bold';
+  statusStyleCache.set(cacheKey, result);
+  return result;
 }
 
 
@@ -149,8 +142,18 @@ export function computeAgentStats(agent: Agent): AgentStats {
 export const DAY_ORDER = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /**
- * Formats full agent name to show only the first three names as requested
- * (e.g. "Osama Mohamed Sief Eleslam Abdelaziz" -> "Osama Mohamed Sief")
+ * Formats full agent name to show only the first and last name
+ * (e.g. "Osama Mohamed Sief Eleslam Abdelaziz" -> "Osama Abdelaziz")
+ */
+export function formatFirstAndLastName(fullName: string): string {
+  if (!fullName) return '';
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length <= 2) return parts.join(' ');
+  return `${parts[0]} ${parts[parts.length - 1]}`;
+}
+
+/**
+ * Formats full agent name to show only the first three names
  */
 export function formatThreeNames(fullName: string): string {
   if (!fullName) return '';
